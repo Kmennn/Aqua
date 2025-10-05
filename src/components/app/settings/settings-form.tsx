@@ -1,3 +1,4 @@
+
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -26,6 +27,7 @@ import {
   CardDescription,
 } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
+import { waterDataService } from '@/lib/data';
 
 const settingsFormSchema = z.object({
   dailyLimit: z.coerce
@@ -61,6 +63,16 @@ export function SettingsForm({ settings }: SettingsFormProps) {
   });
 
   function onSubmit(data: SettingsFormValues) {
+    waterDataService.updateUserSettings({
+        dailyLimit: data.dailyLimit,
+        monthlyLimit: data.monthlyLimit,
+        householdSize: data.householdSize,
+        notifications: {
+            leakAlerts: data.leakDetectionAlerts,
+            limitMilestones: data.limitNotifications
+        },
+        smartMeterStatus: settings.smartMeterStatus
+    });
     toast({
       title: 'Settings Saved!',
       description: 'Your new preferences have been successfully updated.',

@@ -1,3 +1,4 @@
+
 import { add, format, sub } from 'date-fns';
 import {
   type Alert,
@@ -18,7 +19,7 @@ const userProfile: UserProfile = {
   avatarUrl: PlaceHolderImages.find((img) => img.id === 'user-avatar')?.imageUrl || '',
 };
 
-const userSettings: UserSettings = {
+let userSettings: UserSettings = {
   dailyLimit: 250, // Liters
   monthlyLimit: 7500, // Liters
   householdSize: 4,
@@ -138,6 +139,9 @@ const generateHistoricalData = (
 export const waterDataService = {
   getUserProfile: (): UserProfile => userProfile,
   getUserSettings: (): UserSettings => userSettings,
+  updateUserSettings: (newSettings: UserSettings) => {
+    userSettings = newSettings;
+  },
   getRealTimeFlow: (): number => realTimeFlow,
   getTodayConsumption: (): number => todayConsumption,
   getUsageStats: () => ({
