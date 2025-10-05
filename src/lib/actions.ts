@@ -1,0 +1,43 @@
+'use server';
+
+import {
+  getPersonalizedWaterConservationTips,
+  type PersonalizedWaterConservationTipsOutput,
+} from '@/ai/flows/personalized-water-conservation-tips';
+import { waterDataService } from '@/lib/data';
+
+const mockTips: PersonalizedWaterConservationTipsOutput = [
+    {
+      title: 'Install a Faucet Aerator',
+      description: 'Easily screw on a faucet aerator to your kitchen and bathroom sinks. This simple device can reduce water flow by 30% or more without sacrificing pressure.',
+      estimatedSavings: 'Up to 1,000 liters/month',
+    },
+    {
+      title: 'Switch to a Low-Flow Showerhead',
+      description: 'Replace your old showerhead with a modern, low-flow model. This can cut your shower water usage by up to 40% while still providing a refreshing shower.',
+      estimatedSavings: '1,500 - 2,500 liters/month',
+    },
+    {
+      title: 'Only Run Full Loads',
+      description: 'Make sure your dishwasher and washing machine are completely full before running them. This maximizes efficiency and saves a significant amount of water per cycle.',
+      estimatedSavings: '500 - 1,200 liters/month',
+    },
+];
+
+export async function getAITipsAction(): Promise<PersonalizedWaterConservationTipsOutput> {
+  try {
+    const aiInput = waterDataService.getAiInput();
+    const tips = await getPersonalizedWaterConservationTips(aiInput);
+    
+    if (!tips || tips.length === 0) {
+      // Fallback to mock data if AI returns an empty array
+      return mockTips;
+    }
+    
+    return tips;
+  } catch (error) {
+    console.error("Error fetching AI tips:", error);
+    // In case of any API error, return mock data
+    return mockTips;
+  }
+}
