@@ -36,8 +36,8 @@ export default function StatsCards() {
     },
     {
       title: 'Monthly Total',
-      value: (statsData.monthlyTotal / 1000).toFixed(2),
-      unit: 'm³',
+      value: statsData.monthlyTotal.toFixed(1),
+      unit: 'L',
       change: 8,
       changeText: 'vs last month',
     },
