@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
+import { waterDataService } from '@/lib/data';
 
 export function LoginForm() {
   const router = useRouter();
@@ -24,6 +25,14 @@ export function LoginForm() {
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const isSignIn = activeTab === 'sign-in';
+
+    if (!isSignIn) {
+      const formData = new FormData(event.currentTarget);
+      const name = formData.get('name') as string;
+      const email = formData.get('email-signup') as string;
+      waterDataService.updateUserProfile({ name, email });
+    }
+
     toast({
       title: isSignIn ? 'Sign In Successful' : 'Account Created',
       description: isSignIn
@@ -73,15 +82,15 @@ export function LoginForm() {
               <CardContent className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="name">Name</Label>
-                  <Input id="name" placeholder="Alex Doe" required className="bg-white/20 placeholder:text-white/50 border-white/30"/>
+                  <Input name="name" id="name" placeholder="Alex Doe" required className="bg-white/20 placeholder:text-white/50 border-white/30"/>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="email-signup">Email</Label>
-                  <Input id="email-signup" type="email" placeholder="alex.doe@example.com" required className="bg-white/20 placeholder:text-white/50 border-white/30"/>
+                  <Input name="email-signup" id="email-signup" type="email" placeholder="alex.doe@example.com" required className="bg-white/20 placeholder:text-white/50 border-white/30"/>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="password-signup">Password</Label>
-                  <Input id="password-signup" type="password" required className="bg-white/20 placeholder:text-white/50 border-white/30"/>
+                  <Input name="password-signup" id="password-signup" type="password" required className="bg-white/20 placeholder:text-white/50 border-white/30"/>
                 </div>
               </CardContent>
               <CardFooter>

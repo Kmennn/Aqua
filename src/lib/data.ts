@@ -1,4 +1,3 @@
-
 import { add, format, sub } from 'date-fns';
 import {
   type Alert,
@@ -13,7 +12,7 @@ import { PlaceHolderImages } from './placeholder-images';
 export const SIMULATE_LEAK = false; // Set to true to test leak detection UI
 
 // --- User & Settings Data ---
-const userProfile: UserProfile = {
+let userProfile: UserProfile = {
   name: 'Alex Doe',
   email: 'alex.doe@example.com',
   avatarUrl: PlaceHolderImages.find((img) => img.id === 'user-avatar')?.imageUrl || '',
@@ -52,33 +51,9 @@ if (typeof window !== 'undefined') {
 
 // --- Alerts ---
 const getAlerts = (): Alert[] => {
-    let alerts: Alert[] = [
-        {
-            id: '2',
-            type: 'info',
-            title: 'Weekly usage was 5% lower',
-            timestamp: 'This week',
-          },
-    ];
+    let alerts: Alert[] = [];
     
-    if (todayConsumption > userSettings.dailyLimit) {
-      alerts.unshift({
-        id: '1',
-        type: 'danger',
-        title: 'Daily Water Limit Exceeded',
-        timestamp: 'Just now',
-      });
-    } else if (todayConsumption / userSettings.dailyLimit >= 0.8) {
-        alerts.unshift({
-            id: '3',
-            type: 'warning',
-            title: 'Approaching Daily Limit',
-            timestamp: 'Just now',
-        });
-    }
-    
-    
-    if (SIMULATE_LEAK) {
+    if (SIMULATE_LEAK && userSettings.notifications.leakAlerts) {
       alerts.unshift({
         id: 'leak-alert',
         type: 'danger',
@@ -88,6 +63,33 @@ const getAlerts = (): Alert[] => {
       });
     }
 
+    if (userSettings.notifications.limitMilestones) {
+        if (todayConsumption > userSettings.dailyLimit) {
+            alerts.unshift({
+              id: '1',
+              type: 'danger',
+              title: 'Daily Water Limit Exceeded',
+              timestamp: 'Just now',
+            });
+        } else if (todayConsumption / userSettings.dailyLimit >= 0.75) {
+              alerts.unshift({
+                  id: '3',
+                  type: 'warning',
+                  title: 'Approaching Daily Limit',
+                  timestamp: 'Just now',
+              });
+        }
+    }
+
+    if (alerts.length === 0) {
+        alerts.push({
+            id: '2',
+            type: 'info',
+            title: 'No critical alerts',
+            timestamp: 'As of now',
+        });
+    }
+    
     return alerts;
 }
 
@@ -142,6 +144,9 @@ const generateHistoricalData = (
 // --- Data Service Exports ---
 export const waterDataService = {
   getUserProfile: (): UserProfile => userProfile,
+  updateUserProfile: (newProfile: { name: string; email: string }) => {
+    userProfile = { ...userProfile, ...newProfile };
+  },
   getUserSettings: (): UserSettings => userSettings,
   updateUserSettings: (newSettings: UserSettings) => {
     userSettings = newSettings;
