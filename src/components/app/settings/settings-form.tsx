@@ -18,18 +18,28 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { toast } from '@/hooks/use-toast';
 import type { UserSettings } from '@/lib/types';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
-
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from '@/components/ui/card';
+import { Checkbox } from '@/components/ui/checkbox';
 
 const settingsFormSchema = z.object({
-  dailyGoal: z.coerce.number().min(1, 'Daily goal must be at least 1 liter.'),
-  monthlyGoal: z.coerce.number().min(1, 'Monthly goal must be at least 1 liter.'),
-  householdSize: z.coerce.number().int().min(1, 'Household must have at least 1 person.'),
-  notifications: z.object({
-    leakAlerts: z.boolean(),
-    goalMilestones: z.boolean(),
-  }),
+  dailyGoal: z.coerce
+    .number()
+    .min(1, 'Daily goal must be at least 1 liter.'),
+  monthlyGoal: z.coerce
+    .number()
+    .min(1, 'Monthly goal must be at least 1 liter.'),
+  householdSize: z.coerce
+    .number()
+    .int()
+    .min(1, 'Household must have at least 1 person.'),
+  leakDetectionAlerts: z.boolean(),
+  goalNotifications: z.boolean(),
 });
 
 type SettingsFormValues = z.infer<typeof settingsFormSchema>;
@@ -42,13 +52,11 @@ export function SettingsForm({ settings }: SettingsFormProps) {
   const form = useForm<SettingsFormValues>({
     resolver: zodResolver(settingsFormSchema),
     defaultValues: {
-        dailyGoal: settings.dailyGoal,
-        monthlyGoal: settings.monthlyGoal,
-        householdSize: settings.householdSize,
-        notifications: {
-            leakAlerts: settings.notifications.leakAlerts,
-            goalMilestones: settings.notifications.goalMilestones,
-        }
+      dailyGoal: settings.dailyGoal,
+      monthlyGoal: settings.monthlyGoal,
+      householdSize: settings.householdSize,
+      leakDetectionAlerts: settings.notifications.leakAlerts,
+      goalNotifications: settings.notifications.goalMilestones,
     },
   });
 
@@ -57,126 +65,115 @@ export function SettingsForm({ settings }: SettingsFormProps) {
       title: 'Settings Saved!',
       description: 'Your new preferences have been successfully updated.',
     });
+    console.log(data);
   }
 
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-        <div className="grid md:grid-cols-2 gap-8">
-            <FormField
-            control={form.control}
-            name="dailyGoal"
-            render={({ field }) => (
-                <FormItem>
-                <FormLabel>Daily Goal (Liters)</FormLabel>
-                <FormControl>
-                    <Input type="number" placeholder="e.g., 250" {...field} />
-                </FormControl>
-                <FormDescription>
-                    Your target for daily water consumption.
-                </FormDescription>
-                <FormMessage />
-                </FormItem>
-            )}
-            />
-            <FormField
-            control={form.control}
-            name="monthlyGoal"
-            render={({ field }) => (
-                <FormItem>
-                <FormLabel>Monthly Goal (Liters)</FormLabel>
-                <FormControl>
-                    <Input type="number" placeholder="e.g., 7500" {...field} />
-                </FormControl>
-                <FormDescription>
-                    Your target for monthly water consumption.
-                </FormDescription>
-                <FormMessage />
-                </FormItem>
-            )}
-            />
-            <FormField
-            control={form.control}
-            name="householdSize"
-            render={({ field }) => (
-                <FormItem>
-                <FormLabel>Household Size</FormLabel>
-                <FormControl>
-                    <Input type="number" placeholder="e.g., 4" {...field} />
-                </FormControl>
-                <FormDescription>
-                    Number of people living in your home.
-                </FormDescription>
-                <FormMessage />
-                </FormItem>
-            )}
-            />
-        </div>
+        <Card>
+          <CardHeader>
+            <CardTitle>Consumption Goals</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid md:grid-cols-2 gap-8">
+              <FormField
+                control={form.control}
+                name="dailyGoal"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Daily Goal (Liters)</FormLabel>
+                    <FormControl>
+                      <Input type="number" placeholder="e.g., 250" {...field} />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="monthlyGoal"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Monthly Goal (Liters)</FormLabel>
+                    <FormControl>
+                      <Input type="number" placeholder="e.g., 7500" {...field} />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+            </div>
+          </CardContent>
+        </Card>
         
         <Card>
-            <CardHeader>
-                <CardTitle>Notifications</CardTitle>
-                <CardDescription>Manage your alert preferences.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-                 <FormField
-                    control={form.control}
-                    name="notifications.leakAlerts"
-                    render={({ field }) => (
-                        <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
-                        <div className="space-y-0.5">
-                            <FormLabel className="text-base">Leak Alerts</FormLabel>
-                            <FormDescription>
-                                Receive critical alerts for potential leaks.
-                            </FormDescription>
-                        </div>
-                        <FormControl>
-                            <Switch
-                            checked={field.value}
-                            onCheckedChange={field.onChange}
-                            />
-                        </FormControl>
-                        </FormItem>
-                    )}
-                />
-                 <FormField
-                    control={form.control}
-                    name="notifications.goalMilestones"
-                    render={({ field }) => (
-                        <FormItem className="flex flex-row items-center justify-between rounded-lg border p-4">
-                        <div className="space-y-0.5">
-                            <FormLabel className="text-base">Goal Milestones</FormLabel>
-                            <FormDescription>
-                                Get notified when you approach your consumption goals.
-                            </FormDescription>
-                        </div>
-                        <FormControl>
-                            <Switch
-                            checked={field.value}
-                            onCheckedChange={field.onChange}
-                            />
-                        </FormControl>
-                        </FormItem>
-                    )}
-                />
-            </CardContent>
-        </Card>
-        <Card>
-            <CardHeader>
-                <CardTitle>Device Status</CardTitle>
-                <CardDescription>Check the status of your smart water meter.</CardDescription>
-            </CardHeader>
-            <CardContent>
-                <div className="flex items-center gap-2">
-                    <span>Smart Meter Status:</span>
-                    <Badge variant={settings.smartMeterStatus === 'Online' ? 'default' : 'destructive'} className={settings.smartMeterStatus === 'Online' ? 'bg-green-500' : ''}>
-                        {settings.smartMeterStatus}
-                    </Badge>
-                </div>
-            </CardContent>
+          <CardHeader>
+            <CardTitle>Household Details</CardTitle>
+          </CardHeader>
+          <CardContent>
+             <FormField
+                control={form.control}
+                name="householdSize"
+                render={({ field }) => (
+                  <FormItem className='max-w-xs'>
+                    <FormLabel>Number of People in Household</FormLabel>
+                    <FormControl>
+                      <Input type="number" placeholder="e.g., 4" {...field} />
+                    </FormControl>
+                    <FormDescription>
+                      This helps us calculate per-capita consumption for more accurate insights.
+                    </FormDescription>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+          </CardContent>
         </Card>
 
-        <Button type="submit">Save Changes</Button>
+        <Card>
+          <CardHeader>
+            <CardTitle>Notifications</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <FormField
+              control={form.control}
+              name="leakDetectionAlerts"
+              render={({ field }) => (
+                <FormItem className="flex flex-row items-center space-x-3 space-y-0">
+                  <FormControl>
+                    <Checkbox
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                  <FormLabel className='font-normal'>
+                    Enable Leak Detection Alerts
+                  </FormLabel>
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="goalNotifications"
+              render={({ field }) => (
+                <FormItem className="flex flex-row items-center space-x-3 space-y-0">
+                  <FormControl>
+                    <Checkbox
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                  <FormLabel className='font-normal'>
+                    Notify at 75% and 100% of Daily Goal
+                  </FormLabel>
+                </FormItem>
+              )}
+            />
+          </CardContent>
+        </Card>
+
+        <div className="flex justify-end">
+          <Button type="submit">Save Changes</Button>
+        </div>
       </form>
     </Form>
   );
