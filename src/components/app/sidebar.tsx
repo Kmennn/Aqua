@@ -29,7 +29,7 @@ const settingsItem = { href: '/settings', icon: Settings, label: 'Settings' };
 export function AppSidebar() {
   const pathname = usePathname();
 
-  const renderNavItem = (item: typeof navItems[0] | typeof settingsItem, isSettings = false) => {
+  const renderNavItem = (item: typeof navItems[0] | typeof settingsItem) => {
     const isActive = pathname === item.href;
     return (
       <Tooltip key={item.href}>
@@ -38,8 +38,7 @@ export function AppSidebar() {
             href={item.href}
             className={cn(
               'flex h-10 w-10 items-center justify-center rounded-lg text-blue-100 transition-colors hover:bg-sky-500/50 hover:text-white',
-              { 'bg-sky-500 text-white': isActive },
-              isSettings ? 'mt-auto' : ''
+              { 'bg-sky-500 text-white': isActive }
             )}
             aria-current={isActive ? 'page' : undefined}
           >
@@ -66,7 +65,7 @@ export function AppSidebar() {
           {navItems.map(item => renderNavItem(item))}
         </nav>
         <nav className="mt-auto flex flex-col items-center gap-4 px-2 py-4">
-          {renderNavItem(settingsItem, true)}
+          {renderNavItem(settingsItem)}
         </nav>
       </aside>
     </TooltipProvider>
