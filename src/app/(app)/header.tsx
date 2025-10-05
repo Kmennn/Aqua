@@ -22,7 +22,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
-import type { UserProfile } from '@/lib/types';
+import { waterDataService } from '@/lib/data';
 
 const navItems = [
   { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
@@ -32,15 +32,13 @@ const navItems = [
 
 const settingsItem = { href: '/settings', icon: Settings, label: 'Settings' };
 
-interface AppHeaderProps {
-  user: UserProfile;
-}
-
-export function AppHeader({ user }: AppHeaderProps) {
+export function AppHeader() {
   const pathname = usePathname();
   const currentPath =
     navItems.find(item => item.href === pathname)?.label ||
     (pathname === settingsItem.href ? settingsItem.label : 'Dashboard');
+
+  const user = waterDataService.getUserProfile();
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b bg-background px-4 sm:px-6">
