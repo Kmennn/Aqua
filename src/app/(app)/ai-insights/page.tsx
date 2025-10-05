@@ -6,9 +6,11 @@ import {
 } from '@/components/ui/alert';
 import { InsightsGrid } from '@/components/app/ai-insights/insights-grid';
 import { waterDataService } from '@/lib/data';
+import { getAITipsAction } from '@/lib/actions';
 
-export default function AiInsightsPage() {
+export default async function AiInsightsPage() {
   const { leakDetected } = waterDataService.getAiInput();
+  const tips = await getAITipsAction();
 
   return (
     <div className="space-y-8">
@@ -35,7 +37,7 @@ export default function AiInsightsPage() {
         Based on your water usage patterns, our AI has generated these personalized tips to help you conserve water.
       </p>
 
-      <InsightsGrid />
+      <InsightsGrid tips={tips} />
     </div>
   );
 }
