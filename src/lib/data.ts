@@ -147,7 +147,7 @@ export const waterDataService = {
     goal: userSettings.dailyGoal,
   }),
   getAlerts: (): Alert[] => alerts,
-  getHistoricalData,
+  getHistoricalData: generateHistoricalData,
   getAiInput: (): PersonalizedWaterConservationTipsInput => ({
     dailyUsage: parseFloat(todayConsumption.toFixed(1)),
     dailyGoal: userSettings.dailyGoal,
