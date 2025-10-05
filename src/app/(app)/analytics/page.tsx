@@ -6,10 +6,17 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { Download, Sunrise, Sunset } from 'lucide-react';
+import { Download, Sunrise, Sunset, ArrowDown, ArrowUp } from 'lucide-react';
 import { HistoricalChart } from '@/components/app/analytics/historical-chart';
 
 export default function AnalyticsPage() {
+
+  const comparison = {
+    current: 1630,
+    previous: 1863,
+    change: -12.5
+  }
+
   return (
     <div className="space-y-8">
       <div className="flex items-center justify-between">
@@ -65,11 +72,21 @@ export default function AnalyticsPage() {
           <CardHeader>
             <CardTitle>Comparison Tool</CardTitle>
             <CardDescription>
-              Compare your usage to previous periods. (Coming Soon)
+              Compare your usage to previous periods.
             </CardDescription>
           </CardHeader>
-          <CardContent className="flex items-center justify-center h-full text-muted-foreground">
-            <p>Feature under development.</p>
+          <CardContent>
+            <div className='p-4 rounded-lg bg-muted/50'>
+              <p className='text-sm text-muted-foreground'>This week vs. Last week</p>
+              <div className='flex justify-between items-baseline mt-2'>
+                <p className='text-4xl font-bold'>{comparison.current} <span className='text-2xl text-muted-foreground'>L</span></p>
+                <div className={`flex items-center gap-1 text-lg font-semibold ${comparison.change < 0 ? 'text-green-500' : 'text-red-500'}`}>
+                  {comparison.change < 0 ? <ArrowDown className='h-5 w-5' /> : <ArrowUp className='h-5 w-5' />}
+                  <span>{comparison.change}%</span>
+                </div>
+              </div>
+              <p className='text-sm text-muted-foreground mt-2'>vs {comparison.previous} L in the previous period</p>
+            </div>
           </CardContent>
         </Card>
       </div>
