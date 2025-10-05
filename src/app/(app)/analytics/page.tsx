@@ -1,3 +1,7 @@
+
+'use client';
+
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -7,9 +11,11 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Download, Sunrise, Sunset, ArrowDown, ArrowUp } from 'lucide-react';
-import { HistoricalChart } from '@/components/app/analytics/historical-chart';
+import { HistoricalChart, type Period } from '@/components/app/analytics/historical-chart';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export default function AnalyticsPage() {
+  const [period, setPeriod] = useState<Period>('Week');
 
   const comparison = {
     current: 1630,
@@ -28,14 +34,22 @@ export default function AnalyticsPage() {
       </div>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle>Historical Usage</CardTitle>
-          <CardDescription>
-            Visualize your water consumption over different time frames.
-          </CardDescription>
+          <Tabs
+            value={period}
+            onValueChange={(value) => setPeriod(value as Period)}
+            className="w-auto"
+          >
+            <TabsList>
+              <TabsTrigger value="Day">Day</TabsTrigger>
+              <TabsTrigger value="Week">Week</TabsTrigger>
+              <TabsTrigger value="Month">Month</TabsTrigger>
+            </TabsList>
+          </Tabs>
         </CardHeader>
         <CardContent>
-          <HistoricalChart />
+          <HistoricalChart period={period} />
         </CardContent>
       </Card>
 
