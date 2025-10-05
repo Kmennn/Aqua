@@ -67,7 +67,7 @@ export function HistoricalChart({ period }: HistoricalChartProps) {
                 content={<ChartTooltipContent indicator='dot' />}
               />
               <Legend content={<ChartLegendContent />} />
-              <Bar dataKey="usage" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
+              <Bar dataKey="usage" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} barSize={60} />
             </BarChart>
           </ResponsiveContainer>
         </ChartContainer>
