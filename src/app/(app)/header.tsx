@@ -5,8 +5,7 @@ import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import {
   BarChart3,
-  Droplet,
-  Home,
+  LayoutDashboard,
   Lightbulb,
   Menu,
   Settings,
@@ -26,7 +25,7 @@ import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import type { UserProfile } from '@/lib/types';
 
 const navItems = [
-  { href: '/dashboard', icon: Home, label: 'Dashboard' },
+  { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
   { href: '/analytics', icon: BarChart3, label: 'Analytics' },
   { href: '/ai-insights', icon: Lightbulb, label: 'AI Insights' },
 ];
@@ -39,11 +38,9 @@ interface AppHeaderProps {
 
 export function AppHeader({ user }: AppHeaderProps) {
   const pathname = usePathname();
-  const currentPath = pathname.split('/').pop() || 'dashboard';
-  const pageTitle =
-    currentPath
-      ?.replace(/-/g, ' ')
-      .replace(/\b\w/g, (l) => l.toUpperCase()) 
+  const currentPath =
+    navItems.find(item => item.href === pathname)?.label ||
+    (pathname === settingsItem.href ? settingsItem.label : 'Dashboard');
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b bg-background px-4 sm:px-6">
@@ -59,10 +56,12 @@ export function AppHeader({ user }: AppHeaderProps) {
             <nav className="grid gap-6 text-lg font-medium">
               <Link
                 href="/dashboard"
-                className="group flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-full bg-background text-lg font-semibold text-primary md:text-base"
+                className="group flex h-10 shrink-0 items-center justify-start gap-3 rounded-full text-lg font-semibold text-white md:h-10 md:text-base mb-4"
               >
-                <UploadCloud className="h-5 w-5 transition-all group-hover:scale-110" />
-                <span className="sr-only">AquaHome</span>
+                <div className='bg-background text-primary rounded-full p-2'>
+                  <UploadCloud className="h-5 w-5 transition-all group-hover:scale-110" />
+                </div>
+                <span className="font-bold text-xl">AquaHome</span>
               </Link>
               {navItems.map((item) => (
                 <Link
@@ -92,7 +91,7 @@ export function AppHeader({ user }: AppHeaderProps) {
             </nav>
           </SheetContent>
         </Sheet>
-        <h1 className="text-2xl font-semibold hidden md:block">{pageTitle}</h1>
+        <h1 className="text-2xl font-semibold hidden md:block">{currentPath}</h1>
       </div>
       
       <div className="flex items-center gap-4">
