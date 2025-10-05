@@ -91,6 +91,14 @@ export default {
           "50%": { transform: "translateY(-10px)" },
           "100%": { transform: "translateY(0px)" },
         },
+        'wave-one': {
+          '0%': { transform: 'translateX(-50%)' },
+          '100%': { transform: 'translateX(0%)' },
+        },
+        'wave-two': {
+          '0%': { transform: 'translateX(25%)' },
+          '100%': { transform: 'translateX(50%)' },
+        },
       },
       animation: {
         'accordion-down': 'accordion-down 0.2s ease-out',
