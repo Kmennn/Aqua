@@ -16,8 +16,8 @@ const iconMap = {
 
 const descriptionMap = {
     info: (alert: AlertType) => `Keep up the great work on conserving water!`,
-    warning: (alert: AlertType) => `You've used ${waterDataService.getTodayConsumption().toFixed(1)}L, which is near your goal of ${waterDataService.getUserSettings().dailyGoal}L.`,
-    danger: (alert: AlertType) => `You've used ${waterDataService.getTodayConsumption().toFixed(1)}L, which is over your goal of ${waterDataService.getUserSettings().dailyGoal}L.`,
+    warning: (alert: AlertType) => `You've used ${waterDataService.getTodayConsumption().toFixed(1)}L, which is near your limit of ${waterDataService.getUserSettings().dailyLimit}L.`,
+    danger: (alert: AlertType) => `You've used ${waterDataService.getTodayConsumption().toFixed(1)}L, which is over your limit of ${waterDataService.getUserSettings().dailyLimit}L.`,
 }
 
 

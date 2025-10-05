@@ -10,8 +10,8 @@ import { Progress } from '@/components/ui/progress';
 import { waterDataService } from '@/lib/data';
 
 export default function UsageLimitCard() {
-  const { current, goal } = waterDataService.getProgressBarData();
-  const percentage = (current / goal) * 100;
+  const { current, limit } = waterDataService.getProgressBarData();
+  const percentage = (current / limit) * 100;
   const isOverLimit = percentage > 100;
 
   return (
@@ -24,7 +24,7 @@ export default function UsageLimitCard() {
           <Progress value={Math.min(percentage, 100)} indicatorClassName={isOverLimit ? 'bg-destructive' : 'bg-primary'} />
           <div className="flex justify-between text-sm text-muted-foreground">
             <span>Used: {current.toFixed(1)} L</span>
-            <span>Goal: {goal} L</span>
+            <span>Limit: {limit} L</span>
           </div>
         </div>
       </CardContent>

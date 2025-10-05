@@ -19,12 +19,12 @@ const userProfile: UserProfile = {
 };
 
 const userSettings: UserSettings = {
-  dailyGoal: 250, // Liters
-  monthlyGoal: 7500, // Liters
+  dailyLimit: 250, // Liters
+  monthlyLimit: 7500, // Liters
   householdSize: 4,
   notifications: {
     leakAlerts: true,
-    goalMilestones: true,
+    limitMilestones: true,
   },
   smartMeterStatus: 'Online',
 };
@@ -59,14 +59,14 @@ let alerts: Alert[] = [
       },
 ];
 
-if (todayConsumption > userSettings.dailyGoal) {
+if (todayConsumption > userSettings.dailyLimit) {
   alerts.unshift({
     id: '1',
     type: 'danger',
     title: 'Daily Water Limit Exceeded',
     timestamp: 'Just now',
   });
-} else if (todayConsumption / userSettings.dailyGoal >= 0.8) {
+} else if (todayConsumption / userSettings.dailyLimit >= 0.8) {
     alerts.unshift({
         id: '3',
         type: 'warning',
@@ -147,13 +147,13 @@ export const waterDataService = {
   }),
   getProgressBarData: () => ({
     current: todayConsumption,
-    goal: userSettings.dailyGoal,
+    limit: userSettings.dailyLimit,
   }),
   getAlerts: (): Alert[] => alerts,
   getHistoricalData: generateHistoricalData,
   getAiInput: (): PersonalizedWaterConservationTipsInput => ({
     dailyUsage: parseFloat(todayConsumption.toFixed(1)),
-    dailyGoal: userSettings.dailyGoal,
+    dailyLimit: userSettings.dailyLimit,
     householdSize: userSettings.householdSize,
     peakUsageTime: '7-9 AM',
     leakDetected: SIMULATE_LEAK,

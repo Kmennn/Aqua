@@ -7,12 +7,12 @@ export type Alert = {
 };
 
 export type UserSettings = {
-  dailyGoal: number;
-  monthlyGoal: number;
+  dailyLimit: number;
+  monthlyLimit: number;
   householdSize: number;
   notifications: {
     leakAlerts: boolean;
-    goalMilestones: boolean;
+    limitMilestones: boolean;
   };
   smartMeterStatus: 'Online' | 'Offline' | 'Error';
 };

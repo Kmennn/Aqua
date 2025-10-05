@@ -28,18 +28,18 @@ import {
 import { Checkbox } from '@/components/ui/checkbox';
 
 const settingsFormSchema = z.object({
-  dailyGoal: z.coerce
+  dailyLimit: z.coerce
     .number()
-    .min(1, 'Daily goal must be at least 1 liter.'),
-  monthlyGoal: z.coerce
+    .min(1, 'Daily limit must be at least 1 liter.'),
+  monthlyLimit: z.coerce
     .number()
-    .min(1, 'Monthly goal must be at least 1 liter.'),
+    .min(1, 'Monthly limit must be at least 1 liter.'),
   householdSize: z.coerce
     .number()
     .int()
     .min(1, 'Household must have at least 1 person.'),
   leakDetectionAlerts: z.boolean(),
-  goalNotifications: z.boolean(),
+  limitNotifications: z.boolean(),
 });
 
 type SettingsFormValues = z.infer<typeof settingsFormSchema>;
@@ -52,11 +52,11 @@ export function SettingsForm({ settings }: SettingsFormProps) {
   const form = useForm<SettingsFormValues>({
     resolver: zodResolver(settingsFormSchema),
     defaultValues: {
-      dailyGoal: settings.dailyGoal,
-      monthlyGoal: settings.monthlyGoal,
+      dailyLimit: settings.dailyLimit,
+      monthlyLimit: settings.monthlyLimit,
       householdSize: settings.householdSize,
       leakDetectionAlerts: settings.notifications.leakAlerts,
-      goalNotifications: settings.notifications.goalMilestones,
+      limitNotifications: settings.notifications.limitMilestones,
     },
   });
 
@@ -73,16 +73,16 @@ export function SettingsForm({ settings }: SettingsFormProps) {
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
         <Card>
           <CardHeader>
-            <CardTitle>Consumption Goals</CardTitle>
+            <CardTitle>Consumption Limits</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="grid md:grid-cols-2 gap-8">
               <FormField
                 control={form.control}
-                name="dailyGoal"
+                name="dailyLimit"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Daily Goal (Liters)</FormLabel>
+                    <FormLabel>Daily Limit (Liters)</FormLabel>
                     <FormControl>
                       <Input type="number" placeholder="e.g., 250" {...field} />
                     </FormControl>
@@ -91,10 +91,10 @@ export function SettingsForm({ settings }: SettingsFormProps) {
               />
               <FormField
                 control={form.control}
-                name="monthlyGoal"
+                name="monthlyLimit"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Monthly Goal (Liters)</FormLabel>
+                    <FormLabel>Monthly Limit (Liters)</FormLabel>
                     <FormControl>
                       <Input type="number" placeholder="e.g., 7500" {...field} />
                     </FormControl>
@@ -153,7 +153,7 @@ export function SettingsForm({ settings }: SettingsFormProps) {
             />
             <FormField
               control={form.control}
-              name="goalNotifications"
+              name="limitNotifications"
               render={({ field }) => (
                 <FormItem className="flex flex-row items-center space-x-3 space-y-0">
                   <FormControl>
@@ -163,7 +163,7 @@ export function SettingsForm({ settings }: SettingsFormProps) {
                     />
                   </FormControl>
                   <FormLabel className='font-normal'>
-                    Notify at 75% and 100% of Daily Goal
+                    Notify at 75% and 100% of Daily Limit
                   </FormLabel>
                 </FormItem>
               )}

@@ -15,14 +15,14 @@ import { useState, useEffect } from 'react';
 export default function DashboardPage() {
   const [data, setData] = useState({
     current: 0,
-    goal: 0,
+    limit: 0,
     consumption: 0,
   });
 
   useEffect(() => {
-    const { current, goal } = waterDataService.getProgressBarData();
+    const { current, limit } = waterDataService.getProgressBarData();
     const consumption = waterDataService.getTodayConsumption();
-    setData({ current, goal, consumption });
+    setData({ current, limit, consumption });
   }, []);
 
   return (
@@ -51,8 +51,8 @@ export default function DashboardPage() {
           <div className="relative flex items-center justify-center p-8 h-full">
              <div className="absolute inset-0 bg-white/10 backdrop-blur-sm md:rounded-l-full"></div>
              <div className="relative">
-                <WaterDropletGauge current={data.current} goal={data.goal} />
-                <p className="text-center mt-2 text-sm text-blue-100">of {data.goal}L Daily Goal</p>
+                <WaterDropletGauge current={data.current} limit={data.limit} />
+                <p className="text-center mt-2 text-sm text-blue-100">of {data.limit}L Daily Limit</p>
              </div>
           </div>
         </div>

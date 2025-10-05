@@ -13,7 +13,7 @@ import {z} from 'genkit';
 
 const PersonalizedWaterConservationTipsInputSchema = z.object({
   dailyUsage: z.number().describe('The user\'s daily water usage in liters.'),
-  dailyGoal: z.number().describe('The user\'s daily water consumption goal in liters.'),
+  dailyLimit: z.number().describe('The user\'s daily water consumption limit in liters.'),
   householdSize: z.number().describe('The number of people in the household.'),
   peakUsageTime: z.string().describe('The time of day when water usage is highest.'),
   leakDetected: z.boolean().describe('Whether a water leak has been detected.'),
@@ -42,7 +42,7 @@ const waterConservationTipsPrompt = ai.definePrompt({
 Consider the following information:
 
 Daily Water Usage: {{{dailyUsage}}} liters
-Daily Goal: {{{dailyGoal}}} liters
+Daily Limit: {{{dailyLimit}}} liters
 Household Size: {{{householdSize}}} people
 Peak Usage Time: {{{peakUsageTime}}}
 Leak Detected: {{{leakDetected}}}
