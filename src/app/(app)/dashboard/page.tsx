@@ -1,9 +1,8 @@
+'use client';
+
 import {
   Card,
-  CardContent,
   CardDescription,
-  CardHeader,
-  CardTitle,
 } from '@/components/ui/card';
 import { waterDataService } from '@/lib/data';
 import RealTimeFlow from '@/components/app/dashboard/real-time-flow';
@@ -11,11 +10,20 @@ import WaterDropletGauge from '@/components/app/dashboard/water-droplet-gauge';
 import StatsCards from '@/components/app/dashboard/stats-cards';
 import UsageLimitCard from '@/components/app/dashboard/usage-limit-card';
 import RecentAlertsCard from '@/components/app/dashboard/recent-alerts-card';
+import { useState, useEffect } from 'react';
 
 export default function DashboardPage() {
-  const { current, goal } = waterDataService.getProgressBarData();
-  const consumption = waterDataService.getTodayConsumption();
-  const percentage = Math.min((current / goal) * 100, 100);
+  const [data, setData] = useState({
+    current: 0,
+    goal: 0,
+    consumption: 0,
+  });
+
+  useEffect(() => {
+    const { current, goal } = waterDataService.getProgressBarData();
+    const consumption = waterDataService.getTodayConsumption();
+    setData({ current, goal, consumption });
+  }, []);
 
   return (
     <div className="space-y-6">
@@ -33,7 +41,7 @@ export default function DashboardPage() {
                 Today's Total Consumption
               </CardDescription>
               <p className="text-5xl font-bold tracking-tight">
-                {consumption.toFixed(1)}{' '}
+                {data.consumption.toFixed(1)}{' '}
                 <span className="text-3xl font-medium text-blue-100">
                   Liters
                 </span>
@@ -43,8 +51,8 @@ export default function DashboardPage() {
           <div className="relative flex items-center justify-center p-8 h-full">
              <div className="absolute inset-0 bg-white/10 backdrop-blur-sm md:rounded-l-full"></div>
              <div className="relative">
-                <WaterDropletGauge percentage={percentage} />
-                <p className="text-center mt-2 text-sm text-blue-100">of {goal}L Daily Goal</p>
+                <WaterDropletGauge current={data.current} goal={data.goal} />
+                <p className="text-center mt-2 text-sm text-blue-100">of {data.goal}L Daily Goal</p>
              </div>
           </div>
         </div>

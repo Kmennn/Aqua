@@ -1,12 +1,15 @@
 'use client';
 
 interface WaterDropletGaugeProps {
-  percentage: number;
+  current: number;
+  goal: number;
 }
 
 export default function WaterDropletGauge({
-  percentage,
+  current,
+  goal
 }: WaterDropletGaugeProps) {
+  const percentage = goal > 0 ? (current / goal) * 100 : 0;
   const clampedPercentage = Math.min(Math.max(percentage, 0), 100);
 
   // SVG path for a more stylized droplet
