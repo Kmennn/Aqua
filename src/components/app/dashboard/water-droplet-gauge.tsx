@@ -7,19 +7,18 @@ interface WaterDropletGaugeProps {
 
 export default function WaterDropletGauge({
   current,
-  limit
+  limit,
 }: WaterDropletGaugeProps) {
   const percentage = limit > 0 ? (current / limit) * 100 : 0;
   const clampedPercentage = Math.min(Math.max(percentage, 0), 100);
 
-  // SVG path for a more stylized droplet
-  const dropletPath = "M50 0 C 10 50, 10 100, 50 150 C 90 100, 90 50, 50 0 Z";
+  const leafPath = "M50 0 C 10 50, 10 100, 50 150 C 90 100, 90 50, 50 0 Z";
   
   // Calculate the y position for the water level
   const waterY = 150 - (clampedPercentage / 100 * 150);
 
   return (
-    <div className="relative w-28 h-40" title={`${clampedPercentage.toFixed(0)}% of daily limit`}>
+    <div className="relative w-36 h-48 animate-float" title={`${clampedPercentage.toFixed(0)}% of daily limit`}>
       <svg
         viewBox="0 0 100 150"
         className="w-full h-full"
@@ -29,17 +28,17 @@ export default function WaterDropletGauge({
             <stop offset="0%" style={{stopColor: "white", stopOpacity: 0.8}} />
             <stop offset="100%" style={{stopColor: "white", stopOpacity: 0.3}} />
           </linearGradient>
-          <clipPath id="dropletClip">
-            <path d={dropletPath} />
+          <clipPath id="leafClip">
+            <path d={leafPath} />
           </clipPath>
-          <symbol id="wave">
+           <symbol id="wave">
             <path d="M0 5 C 20 -5, 30 15, 50 5 S 70 -5, 80 15, 100 5 V 150 H 0 Z" />
           </symbol>
         </defs>
         
         {/* The water inside */}
-        <g clipPath="url(#dropletClip)">
-          {/* Static water background */}
+        <g clipPath="url(#leafClip)">
+           {/* Static water background */}
            <rect
             x="0"
             y={waterY}
@@ -54,7 +53,7 @@ export default function WaterDropletGauge({
         </g>
       </svg>
       <div className="absolute inset-0 flex items-center justify-center">
-        <span className="text-3xl font-bold text-white drop-shadow-md">
+        <span className="text-4xl font-bold text-white drop-shadow-lg">
           {clampedPercentage.toFixed(0)}%
         </span>
       </div>

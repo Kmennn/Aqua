@@ -57,7 +57,7 @@ export default function DashboardPage() {
               </p>
             </div>
           </div>
-          <div className="relative flex items-center justify-center p-8 h-full">
+          <div className="relative flex flex-col items-center justify-center p-8 h-full">
              <div className="absolute inset-0 bg-white/10 backdrop-blur-sm md:rounded-l-full"></div>
              <div className="relative">
                 <WaterDropletGauge current={data.current} limit={data.limit} />
