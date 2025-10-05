@@ -51,40 +51,44 @@ if (typeof window !== 'undefined') {
 }
 
 // --- Alerts ---
-let alerts: Alert[] = [
-    {
-        id: '2',
-        type: 'info',
-        title: 'Weekly usage was 5% lower',
-        timestamp: 'This week',
-      },
-];
-
-if (todayConsumption > userSettings.dailyLimit) {
-  alerts.unshift({
-    id: '1',
-    type: 'danger',
-    title: 'Daily Water Limit Exceeded',
-    timestamp: 'Just now',
-  });
-} else if (todayConsumption / userSettings.dailyLimit >= 0.8) {
-    alerts.unshift({
-        id: '3',
-        type: 'warning',
-        title: 'Approaching Daily Limit',
+const getAlerts = (): Alert[] => {
+    let alerts: Alert[] = [
+        {
+            id: '2',
+            type: 'info',
+            title: 'Weekly usage was 5% lower',
+            timestamp: 'This week',
+          },
+    ];
+    
+    if (todayConsumption > userSettings.dailyLimit) {
+      alerts.unshift({
+        id: '1',
+        type: 'danger',
+        title: 'Daily Water Limit Exceeded',
         timestamp: 'Just now',
-    });
-}
+      });
+    } else if (todayConsumption / userSettings.dailyLimit >= 0.8) {
+        alerts.unshift({
+            id: '3',
+            type: 'warning',
+            title: 'Approaching Daily Limit',
+            timestamp: 'Just now',
+        });
+    }
+    
+    
+    if (SIMULATE_LEAK) {
+      alerts.unshift({
+        id: 'leak-alert',
+        type: 'danger',
+        title: 'Potential Leak Detected!',
+        description: 'Constant flow detected for over 2 hours.',
+        timestamp: 'Just now',
+      });
+    }
 
-
-if (SIMULATE_LEAK) {
-  alerts.unshift({
-    id: 'leak-alert',
-    type: 'danger',
-    title: 'Potential Leak Detected!',
-    description: 'Constant flow detected for over 2 hours.',
-    timestamp: 'Just now',
-  });
+    return alerts;
 }
 
 // --- Historical Data Generation ---
@@ -153,7 +157,7 @@ export const waterDataService = {
     current: todayConsumption,
     limit: userSettings.dailyLimit,
   }),
-  getAlerts: (): Alert[] => alerts,
+  getAlerts: getAlerts,
   getHistoricalData: generateHistoricalData,
   getAiInput: (): PersonalizedWaterConservationTipsInput => ({
     dailyUsage: parseFloat(todayConsumption.toFixed(1)),
