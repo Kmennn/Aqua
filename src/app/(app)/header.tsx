@@ -1,0 +1,133 @@
+'use client';
+
+import Link from 'next/link';
+import Image from 'next/image';
+import { usePathname } from 'next/navigation';
+import {
+  BarChart3,
+  Droplet,
+  Home,
+  Lightbulb,
+  Menu,
+  Settings,
+  UploadCloud,
+} from 'lucide-react';
+
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
+import type { UserProfile } from '@/lib/types';
+
+const navItems = [
+  { href: '/dashboard', icon: Home, label: 'Dashboard' },
+  { href: '/analytics', icon: BarChart3, label: 'Analytics' },
+  { href: '/ai-insights', icon: Lightbulb, label: 'AI Insights' },
+];
+
+const settingsItem = { href: '/settings', icon: Settings, label: 'Settings' };
+
+interface AppHeaderProps {
+  user: UserProfile;
+}
+
+export function AppHeader({ user }: AppHeaderProps) {
+  const pathname = usePathname();
+  const currentPath = pathname.split('/').pop() || 'dashboard';
+  const pageTitle =
+    currentPath
+      ?.replace(/-/g, ' ')
+      .replace(/\b\w/g, (l) => l.toUpperCase()) 
+
+  return (
+    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b bg-background px-4 sm:px-6">
+      <div className="flex items-center gap-4">
+        <Sheet>
+          <SheetTrigger asChild>
+            <Button size="icon" variant="outline" className="sm:hidden">
+              <Menu className="h-5 w-5" />
+              <span className="sr-only">Toggle Menu</span>
+            </Button>
+          </SheetTrigger>
+          <SheetContent side="left" className="sm:max-w-xs bg-primary text-primary-foreground">
+            <nav className="grid gap-6 text-lg font-medium">
+              <Link
+                href="/dashboard"
+                className="group flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded-full bg-background text-lg font-semibold text-primary md:text-base"
+              >
+                <UploadCloud className="h-5 w-5 transition-all group-hover:scale-110" />
+                <span className="sr-only">AquaHome</span>
+              </Link>
+              {navItems.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`flex items-center gap-4 px-2.5 rounded-md ${
+                    pathname === item.href
+                      ? 'bg-sky-500 text-white'
+                      : 'text-blue-100 hover:text-white hover:bg-sky-500/50'
+                  }`}
+                >
+                  <item.icon className="h-5 w-5" />
+                  {item.label}
+                </Link>
+              ))}
+               <Link
+                  href={settingsItem.href}
+                  className={`flex items-center gap-4 px-2.5 rounded-md ${
+                    pathname === settingsItem.href
+                      ? 'bg-sky-500 text-white'
+                      : 'text-blue-100 hover:text-white hover:bg-sky-500/50'
+                  }`}
+                >
+                  <settingsItem.icon className="h-5 w-5" />
+                  {settingsItem.label}
+                </Link>
+            </nav>
+          </SheetContent>
+        </Sheet>
+        <h1 className="text-2xl font-semibold hidden md:block">{pageTitle}</h1>
+      </div>
+      
+      <div className="flex items-center gap-4">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              className="flex items-center gap-3"
+            >
+              <div className="text-right hidden sm:block">
+                  <div className="font-semibold">{user.name}</div>
+                  <div className="text-sm text-muted-foreground">{user.email}</div>
+              </div>
+              <Image
+                src={user.avatarUrl}
+                width={40}
+                height={40}
+                alt="Avatar"
+                className="overflow-hidden rounded-full"
+                data-ai-hint="person portrait"
+              />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-56">
+            <DropdownMenuLabel className="sm:hidden">
+              <div>{user.name}</div>
+              <div className="font-normal text-sm text-muted-foreground">{user.email}</div>
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator className="sm:hidden"/>
+            <DropdownMenuItem asChild><Link href="/settings">Settings</Link></DropdownMenuItem>
+            <DropdownMenuItem>Support</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild><Link href="/login">Logout</Link></DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+    </header>
+  );
+}

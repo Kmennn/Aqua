@@ -19,10 +19,10 @@ export default function RealTimeFlow() {
 
   return (
     <div className="flex items-baseline gap-2">
-      <span className="text-7xl font-bold tracking-tighter tabular-nums">
+      <span className="text-6xl font-bold tracking-tighter tabular-nums">
         {flow.toFixed(2)}
       </span>
-      <span className="text-2xl text-primary-foreground/80">L/min</span>
+      <span className="text-2xl text-blue-100">LPM</span>
     </div>
   );
 }
