@@ -30,7 +30,7 @@ const userSettings: UserSettings = {
 };
 
 // --- Real-time & Summary Data ---
-let todayConsumption = 125.7; // Start with a base value
+let todayConsumption = 285.7; // Start with a base value
 let realTimeFlow = 1.2; // Base flow rate
 
 const updateUsage = () => {
@@ -50,36 +50,39 @@ if (typeof window !== 'undefined') {
 }
 
 // --- Alerts ---
-const alerts: Alert[] = [
-  {
-    id: '1',
-    type: 'info',
-    title: 'Usage is 15% lower than yesterday. Great job!',
-    timestamp: format(sub(new Date(), { hours: 2 }), 'p'),
-  },
-  {
-    id: '2',
-    type: 'warning',
-    title: 'You have reached 80% of your daily goal.',
-    timestamp: format(sub(new Date(), { hours: 1 }), 'p'),
-  },
+let alerts: Alert[] = [
+    {
+        id: '2',
+        type: 'info',
+        title: 'Weekly usage was 5% lower',
+        timestamp: 'This week',
+      },
 ];
 
 if (todayConsumption > userSettings.dailyGoal) {
   alerts.unshift({
-    id: '3',
+    id: '1',
     type: 'danger',
-    title: 'Daily water limit exceeded!',
-    timestamp: format(new Date(), 'p'),
+    title: 'Daily Water Limit Exceeded',
+    timestamp: 'Just now',
   });
+} else if (todayConsumption / userSettings.dailyGoal >= 0.8) {
+    alerts.unshift({
+        id: '3',
+        type: 'warning',
+        title: 'Approaching Daily Limit',
+        timestamp: 'Just now',
+    });
 }
+
 
 if (SIMULATE_LEAK) {
   alerts.unshift({
     id: 'leak-alert',
     type: 'danger',
-    title: 'Potential Leak Detected! Constant flow detected for over 2 hours.',
-    timestamp: format(new Date(), 'p'),
+    title: 'Potential Leak Detected!',
+    description: 'Constant flow detected for over 2 hours.',
+    timestamp: 'Just now',
   });
 }
 

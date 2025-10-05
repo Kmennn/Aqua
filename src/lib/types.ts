@@ -3,6 +3,7 @@ export type Alert = {
   type: 'info' | 'warning' | 'danger';
   title: string;
   timestamp: string;
+  description?: string;
 };
 
 export type UserSettings = {

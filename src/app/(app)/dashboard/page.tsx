@@ -9,7 +9,8 @@ import { waterDataService } from '@/lib/data';
 import RealTimeFlow from '@/components/app/dashboard/real-time-flow';
 import WaterDropletGauge from '@/components/app/dashboard/water-droplet-gauge';
 import StatsCards from '@/components/app/dashboard/stats-cards';
-import { ArrowDown, ArrowUp } from 'lucide-react';
+import UsageLimitCard from '@/components/app/dashboard/usage-limit-card';
+import RecentAlertsCard from '@/components/app/dashboard/recent-alerts-card';
 
 export default function DashboardPage() {
   const { current, goal } = waterDataService.getProgressBarData();
@@ -51,6 +52,15 @@ export default function DashboardPage() {
 
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         <StatsCards />
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-5">
+        <div className="lg:col-span-3">
+            <UsageLimitCard />
+        </div>
+        <div className="lg:col-span-2">
+           <RecentAlertsCard />
+        </div>
       </div>
     </div>
   );
