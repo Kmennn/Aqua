@@ -1,3 +1,4 @@
+
 'use client';
 
 import {
@@ -18,10 +19,8 @@ export default function DashboardPage() {
     limit: 0,
     consumption: 0,
   });
-  const [isClient, setIsClient] = useState(false);
 
   useEffect(() => {
-    setIsClient(true);
     const { current, limit } = waterDataService.getProgressBarData();
     const consumption = waterDataService.getTodayConsumption();
     setData({ current, limit, consumption });
@@ -30,13 +29,11 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       <Card className="relative col-span-4 bg-gradient-to-br from-cyan-400 to-blue-600 text-white shadow-lg overflow-hidden">
-        {isClient && (
-            <div className="bubbles">
-                {[...Array(7)].map((_, i) => (
-                    <div key={i} className="bubble" />
-                ))}
-            </div>
-        )}
+        <div className="bubbles">
+            {[...Array(7)].map((_, i) => (
+                <div key={i} className="bubble" />
+            ))}
+        </div>
         <div className="relative grid grid-cols-1 md:grid-cols-3 items-center">
           <div className="p-8 space-y-4 md:col-span-2">
             <div>
