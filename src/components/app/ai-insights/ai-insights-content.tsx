@@ -1,3 +1,5 @@
+'use client';
+
 import { AlertTriangle } from 'lucide-react';
 import {
   Alert,
@@ -5,15 +7,19 @@ import {
   AlertTitle,
 } from '@/components/ui/alert';
 import { InsightsGrid } from '@/components/app/ai-insights/insights-grid';
-import { waterDataService } from '@/lib/data';
-import { getAITipsAction } from '@/lib/actions';
 import { Card, CardHeader, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { PersonalizedWaterConservationTipsOutput } from '@/ai/flows/personalized-water-conservation-tips';
 
-export async function AIInsightsContent() {
-  const { leakDetected } = waterDataService.getAiInput();
-  const tips = await getAITipsAction();
+interface AIInsightsContentProps {
+  tips: PersonalizedWaterConservationTipsOutput;
+  leakDetected: boolean;
+}
 
+export function AIInsightsContent({
+  tips,
+  leakDetected,
+}: AIInsightsContentProps) {
   return (
     <>
       {leakDetected && (
@@ -25,7 +31,8 @@ export async function AIInsightsContent() {
           <AlertDescription>
             Our system has detected a continuous water flow, which strongly
             indicates a leak in your home. We recommend you inspect faucets,
-            toilets, and pipes immediately. The tips below may provide further guidance.
+            toilets, and pipes immediately. The tips below may provide further
+            guidance.
           </AlertDescription>
         </Alert>
       )}
@@ -33,7 +40,6 @@ export async function AIInsightsContent() {
     </>
   );
 }
-
 
 export function AIInsightsContentSkeleton() {
   return (

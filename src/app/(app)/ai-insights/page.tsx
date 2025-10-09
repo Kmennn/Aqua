@@ -1,6 +1,17 @@
 import { Suspense } from 'react';
 import { Lightbulb } from 'lucide-react';
-import { AIInsightsContent, AIInsightsContentSkeleton } from '@/components/app/ai-insights/ai-insights-content';
+import {
+  AIInsightsContent,
+  AIInsightsContentSkeleton,
+} from '@/components/app/ai-insights/ai-insights-content';
+import { getAITipsAction } from '@/lib/actions';
+import { waterDataService } from '@/lib/data';
+
+async function InsightsData() {
+  const { leakDetected } = waterDataService.getAiInput();
+  const tips = await getAITipsAction();
+  return <AIInsightsContent tips={tips} leakDetected={leakDetected} />;
+}
 
 export default function AiInsightsPage() {
   return (
@@ -11,11 +22,12 @@ export default function AiInsightsPage() {
       </div>
 
       <p className="text-muted-foreground">
-        Based on your water usage patterns, our AI has generated these personalized tips to help you conserve water.
+        Based on your water usage patterns, our AI has generated these
+        personalized tips to help you conserve water.
       </p>
 
       <Suspense fallback={<AIInsightsContentSkeleton />}>
-        <AIInsightsContent />
+        <InsightsData />
       </Suspense>
     </div>
   );
