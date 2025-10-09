@@ -61,11 +61,11 @@ export function LoginForm() {
               <CardContent className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="email-signin">Email</Label>
-                  <Input id="email-signin" type="email" placeholder="alex.doe@example.com" required className="bg-white/20 placeholder:text-white/50 border-white/30"/>
+                  <Input suppressHydrationWarning id="email-signin" type="email" placeholder="alex.doe@example.com" required className="bg-white/20 placeholder:text-white/50 border-white/30"/>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="password-signin">Password</Label>
-                  <Input id="password-signin" type="password" required className="bg-white/20 placeholder:text-white/50 border-white/30" />
+                  <Input suppressHydrationWarning id="password-signin" type="password" required className="bg-white/20 placeholder:text-white/50 border-white/30" />
                 </div>
               </CardContent>
               <CardFooter>
@@ -82,15 +82,15 @@ export function LoginForm() {
               <CardContent className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="name">Name</Label>
-                  <Input name="name" id="name" placeholder="Alex Doe" required className="bg-white/20 placeholder:text-white/50 border-white/30"/>
+                  <Input suppressHydrationWarning name="name" id="name" placeholder="Alex Doe" required className="bg-white/20 placeholder:text-white/50 border-white/30"/>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="email-signup">Email</Label>
-                  <Input name="email-signup" id="email-signup" type="email" placeholder="alex.doe@example.com" required className="bg-white/20 placeholder:text-white/50 border-white/30"/>
+                  <Input suppressHydrationWarning name="email-signup" id="email-signup" type="email" placeholder="alex.doe@example.com" required className="bg-white/20 placeholder:text-white/50 border-white/30"/>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="password-signup">Password</Label>
-                  <Input name="password-signup" id="password-signup" type="password" required className="bg-white/20 placeholder:text-white/50 border-white/30"/>
+                  <Input suppressHydrationWarning name="password-signup" id="password-signup" type="password" required className="bg-white/20 placeholder:text-white/50 border-white/30"/>
                 </div>
               </CardContent>
               <CardFooter>
