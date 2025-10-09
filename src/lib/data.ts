@@ -1,4 +1,4 @@
-import { add, format, sub } from 'date-fns';
+import { format, sub } from 'date-fns';
 import {
   type Alert,
   type HistoricalData,
@@ -10,6 +10,35 @@ import { PlaceHolderImages } from './placeholder-images';
 
 // --- Data Simulation Configuration ---
 export const SIMULATE_LEAK = false; // Set to true to test leak detection UI
+
+// --- Simple Event Emitter ---
+type EventListener = (data?: any) => void;
+const events: Record<string, EventListener[]> = {};
+
+const on = (eventName: string, listener: EventListener) => {
+  if (!events[eventName]) {
+    events[eventName] = [];
+  }
+  events[eventName].push(listener);
+};
+
+const off = (eventName: string, listener: EventListener) => {
+  if (!events[eventName]) {
+    return;
+  }
+  const index = events[eventName].indexOf(listener);
+  if (index > -1) {
+    events[eventName].splice(index, 1);
+  }
+};
+
+const emit = (eventName: string, data?: any) => {
+  if (!events[eventName]) {
+    return;
+  }
+  events[eventName].forEach(listener => listener(data));
+};
+
 
 // --- User & Settings Data ---
 let userProfile: UserProfile = {
@@ -43,6 +72,7 @@ const updateUsage = () => {
     todayConsumption += 0.5; // Simulate faster consumption due to leak
     realTimeFlow += 2.0; // Simulate higher constant flow due to leak
   }
+  emit('usageUpdated');
 };
 
 if (typeof window !== 'undefined') {
@@ -146,10 +176,12 @@ export const waterDataService = {
   getUserProfile: (): UserProfile => userProfile,
   updateUserProfile: (newProfile: { name: string; email: string }) => {
     userProfile = { ...userProfile, ...newProfile };
+    emit('userProfileUpdated', userProfile);
   },
   getUserSettings: (): UserSettings => userSettings,
   updateUserSettings: (newSettings: UserSettings) => {
     userSettings = newSettings;
+    emit('settingsUpdated');
   },
   getRealTimeFlow: (): number => realTimeFlow,
   getTodayConsumption: (): number => todayConsumption,
@@ -171,4 +203,6 @@ export const waterDataService = {
     peakUsageTime: '7-9 AM',
     leakDetected: SIMULATE_LEAK,
   }),
+  on,
+  off,
 };

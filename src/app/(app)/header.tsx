@@ -23,6 +23,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Sheet, SheetContent, SheetTrigger } from '@/components/ui/sheet';
 import { waterDataService } from '@/lib/data';
+import { useEffect, useState } from 'react';
+import type { UserProfile } from '@/lib/types';
 
 const navItems = [
   { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
@@ -38,7 +40,32 @@ export function AppHeader() {
     navItems.find(item => item.href === pathname)?.label ||
     (pathname === settingsItem.href ? settingsItem.label : 'Dashboard');
 
-  const user = waterDataService.getUserProfile();
+  const [user, setUser] = useState<UserProfile | null>(null);
+
+  useEffect(() => {
+    // Set initial user profile
+    setUser(waterDataService.getUserProfile());
+
+    // Listen for updates
+    const handleProfileUpdate = (updatedProfile: UserProfile) => {
+      setUser(updatedProfile);
+    };
+
+    waterDataService.on('userProfileUpdated', handleProfileUpdate);
+
+    // Clean up listener on component unmount
+    return () => {
+      waterDataService.off('userProfileUpdated', handleProfileUpdate);
+    };
+  }, []);
+
+  if (!user) {
+    return (
+      <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b bg-background px-4 sm:px-6">
+        {/* You can render a loading state or a slimmed-down header here */}
+      </header>
+    );
+  }
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b bg-background px-4 sm:px-6">
