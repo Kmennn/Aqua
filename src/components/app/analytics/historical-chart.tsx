@@ -35,6 +35,8 @@ interface HistoricalChartProps {
 
 export function HistoricalChart({ period }: HistoricalChartProps) {
   const chartData = waterDataService.getHistoricalData(period);
+  const maxUsage = Math.max(...chartData.map(d => d.usage));
+  const yAxisDomain = [0, Math.ceil(maxUsage / 100) * 100];
 
   return (
       <div className="h-[400px] w-full">
@@ -61,13 +63,14 @@ export function HistoricalChart({ period }: HistoricalChartProps) {
                 tickMargin={10}
                 tickFormatter={(value) => `${value}L`}
                 fontSize={12}
+                domain={yAxisDomain}
               />
               <Tooltip
                 cursor={{ fill: 'hsla(var(--primary), 0.1)' }}
                 content={<ChartTooltipContent indicator='dot' />}
               />
-              <Legend content={<ChartLegendContent />} />
-              <Bar dataKey="usage" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} barSize={60} />
+              <Legend content={<ChartLegendContent verticalAlign='top' align='center' />} />
+              <Bar dataKey="usage" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} maxBarSize={60} />
             </BarChart>
           </ResponsiveContainer>
         </ChartContainer>
