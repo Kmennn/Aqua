@@ -39,7 +39,9 @@ export function LoginForm() {
         ? "Welcome back! Redirecting to your dashboard..."
         : "Your account has been created. Welcome to AquaHome!",
     });
-    router.push('/dashboard');
+
+    // Use window.location to force a full refresh, ensuring localStorage is read
+    window.location.href = '/dashboard';
   };
 
   return (

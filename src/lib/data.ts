@@ -41,11 +41,21 @@ const emit = (eventName: string, data?: any) => {
 
 
 // --- User & Settings Data ---
-let userProfile: UserProfile = {
+const defaultUserProfile: UserProfile = {
   name: 'Alex Doe',
   email: 'alex.doe@example.com',
   avatarUrl: PlaceHolderImages.find((img) => img.id === 'user-avatar')?.imageUrl || '',
 };
+
+let userProfile: UserProfile = { ...defaultUserProfile };
+
+if (typeof window !== 'undefined') {
+  const storedProfile = localStorage.getItem('userProfile');
+  if (storedProfile) {
+    userProfile = JSON.parse(storedProfile);
+  }
+}
+
 
 let userSettings: UserSettings = {
   dailyLimit: 250, // Liters
@@ -176,6 +186,9 @@ export const waterDataService = {
   getUserProfile: (): UserProfile => userProfile,
   updateUserProfile: (newProfile: { name: string; email: string }) => {
     userProfile = { ...userProfile, ...newProfile };
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('userProfile', JSON.stringify(userProfile));
+    }
     emit('userProfileUpdated', userProfile);
   },
   getUserSettings: (): UserSettings => userSettings,
