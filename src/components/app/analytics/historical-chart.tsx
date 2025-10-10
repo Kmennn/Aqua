@@ -15,7 +15,6 @@ import {
   ChartContainer,
   ChartTooltipContent,
   ChartConfig,
-  ChartLegend,
   ChartLegendContent,
 } from '@/components/ui/chart';
 import { waterDataService } from '@/lib/data';
@@ -40,11 +39,11 @@ export function HistoricalChart({ period }: HistoricalChartProps) {
 
   return (
       <div className="h-[400px] w-full">
-        <ChartContainer config={chartConfig}>
+        <ChartContainer config={chartConfig} className="w-full h-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart 
                 data={chartData} 
-                margin={{ top: 20, right: 20, bottom: 20, left: 20 }}
+                margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
                 accessibilityLayer
             >
               <CartesianGrid strokeDasharray="3 3" vertical={false} />
