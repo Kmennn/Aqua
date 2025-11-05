@@ -116,28 +116,27 @@ const generateHistoricalData = (
   const data: HistoricalData[] = [];
   const now = new Date();
 
+  const baseHourlyUsage = [
+    2, 2, 2, 3, 4, 15, 25, 20, 18, 10, 8, 7, 
+    6, 7, 8, 10, 15, 22, 28, 25, 20, 10, 5, 3
+  ];
+
   switch (period) {
     case 'Day':
-      for (let i = 23; i >= 0; i--) {
-        const usage =
-          i >= 6 && i <= 9 // Morning peak
-            ? 15 + Math.random() * 10
-            : i >= 18 && i <= 21 // Evening peak
-            ? 12 + Math.random() * 8
-            : 2 + Math.random() * 3;
+       for (let i = 0; i < 24; i++) {
         data.push({
           name: `${i}:00`,
-          usage: parseFloat(usage.toFixed(1)),
+          usage: baseHourlyUsage[i] + parseFloat((Math.random() * 2 - 1).toFixed(1)),
         });
       }
-      return data.reverse();
+      return data;
     case 'Week':
       for (let i = 6; i >= 0; i--) {
         const date = sub(now, { days: i });
-        const usage =
-          date.getDay() === 0 || date.getDay() === 6 // Weekend
-            ? 300 + Math.random() * 50
-            : 220 + Math.random() * 40;
+        const dayOfWeek = date.getDay(); // 0=Sun, 6=Sat
+        const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+        const baseDailyUsage = isWeekend ? 240 : 220;
+        const usage = baseDailyUsage + (Math.random() * 20 - 10);
         data.push({
           name: format(date, 'EEE'),
           usage: parseFloat(usage.toFixed(1)),
@@ -145,9 +144,10 @@ const generateHistoricalData = (
       }
       return data;
     case 'Month':
-      for (let i = 11; i >= 0; i--) {
+       for (let i = 11; i >= 0; i--) {
         const date = sub(now, { months: i });
-        const usage = 7000 + Math.random() * 1500;
+        const monthBaseUsage = 6800;
+        const usage = monthBaseUsage + (Math.random() * 1000 - 500);
         data.push({
           name: format(date, 'MMM'),
           usage: parseFloat(usage.toFixed(1)),
