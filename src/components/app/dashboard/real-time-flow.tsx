@@ -1,36 +1,38 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { collection, query, orderBy, limit, onSnapshot } from 'firebase/firestore';
-import { useFirestore } from '@/firebase';
+import { ref, onValue } from 'firebase/database';
+import { useDatabase } from '@/firebase/provider';
 
 export default function RealTimeFlow() {
   const [flow, setFlow] = useState(0);
-  const firestore = useFirestore();
+  const database = useDatabase();
 
   useEffect(() => {
-    if (!firestore) return;
+    if (!database) return;
 
-    const readingsCol = collection(firestore, 'flowReadings');
-    const q = query(readingsCol, orderBy('timestamp', 'desc'), limit(1));
+    // The path in your Realtime Database. 
+    // From your URL, it seems data is at the root, under a "flow" key.
+    // Please adjust `flow` if your data key is different.
+    const flowRef = ref(database, 'flow');
 
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      if (!snapshot.empty) {
-        const latestReading = snapshot.docs[0].data();
-        setFlow(latestReading.flowRate);
+    const unsubscribe = onValue(flowRef, (snapshot) => {
+      const data = snapshot.val();
+      if (data !== null) {
+        // Assuming the value at the 'flow' key is the flow rate number
+        setFlow(data);
       }
     }, (error) => {
-      console.error("Error fetching real-time flow:", error);
-      // You could potentially emit a global error here too
+      console.error("Error fetching real-time flow from RTDB:", error);
     });
 
     return () => unsubscribe();
-  }, [firestore]);
+  }, [database]);
 
   return (
     <div className="flex items-baseline gap-2">
       <span className="text-6xl font-bold tracking-tighter tabular-nums">
-        {flow.toFixed(2)}
+        {typeof flow === 'number' ? flow.toFixed(2) : '0.00'}
       </span>
       <span className="text-2xl text-blue-100">LPM</span>
     </div>

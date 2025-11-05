@@ -1,8 +1,9 @@
 export const firebaseConfig = {
-  "projectId": "studio-9025240446-6fe45",
+  "projectId": "sensordataproject-6f7fb",
   "appId": "1:532363031427:web:e9a0ed69c15ef00cac3cb6",
   "apiKey": "AIzaSyA80Ss7v4OHpja1Jbu33b0Qiwj0jiUouuk",
-  "authDomain": "studio-9025240446-6fe45.firebaseapp.com",
+  "authDomain": "sensordataproject-6f7fb.firebaseapp.com",
+  "databaseURL": "https://sensordataproject-6f7fb-default-rtdb.firebaseio.com",
   "measurementId": "",
   "messagingSenderId": "532363031427"
 };
