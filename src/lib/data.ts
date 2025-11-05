@@ -1,4 +1,4 @@
-import { format, sub } from 'date-fns';
+import { format, sub, startOfYesterday, startOfWeek, startOfMonth } from 'date-fns';
 import {
   type Alert,
   type HistoricalData,
@@ -109,6 +109,35 @@ const getAlerts = (todayConsumption: number, isLeak: boolean): Alert[] => {
     return alerts;
 }
 
+// --- Historical Data Persistence (localStorage) ---
+type DailyRecord = { date: string; usage: number };
+
+const getDailyRecords = (): DailyRecord[] => {
+  if (typeof window === 'undefined') return [];
+  const storedData = localStorage.getItem('dailyWaterUsage');
+  return storedData ? JSON.parse(storedData) : [];
+};
+
+const saveDailyRecord = (date: Date, usage: number) => {
+  if (typeof window === 'undefined') return;
+  const records = getDailyRecords();
+  const dateString = format(date, 'yyyy-MM-dd');
+  const existingRecordIndex = records.findIndex(rec => rec.date === dateString);
+
+  if (existingRecordIndex > -1) {
+    records[existingRecordIndex].usage = usage;
+  } else {
+    records.push({ date: dateString, usage });
+  }
+
+  // Keep only the last 35 days of data
+  records.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  const recentRecords = records.slice(0, 35);
+  
+  localStorage.setItem('dailyWaterUsage', JSON.stringify(recentRecords));
+};
+
+
 // --- Historical Data Generation ---
 const generateHistoricalData = (
   period: 'Day' | 'Week' | 'Month'
@@ -157,6 +186,32 @@ const generateHistoricalData = (
   }
 };
 
+const getRealHistoricalStats = () => {
+    const records = getDailyRecords();
+    if (records.length === 0) {
+        return { yesterday: 0, weeklyAverage: 0, monthlyTotal: 0 };
+    }
+
+    const yesterday = startOfYesterday();
+    const yesterdayRecord = records.find(r => r.date === format(yesterday, 'yyyy-MM-dd'));
+    const yesterdayUsage = yesterdayRecord ? yesterdayRecord.usage : 0;
+
+    const startOfThisWeek = startOfWeek(new Date(), { weekStartsOn: 1 });
+    const thisWeekRecords = records.filter(r => new Date(r.date) >= startOfThisWeek);
+    const weeklyTotal = thisWeekRecords.reduce((acc, r) => acc + r.usage, 0);
+    const weeklyAverage = thisWeekRecords.length > 0 ? weeklyTotal / thisWeekRecords.length : 0;
+
+    const startOfThisMonth = startOfMonth(new Date());
+    const thisMonthRecords = records.filter(r => new Date(r.date) >= startOfThisMonth);
+    const monthlyTotal = thisMonthRecords.reduce((acc, r) => acc + r.usage, 0);
+
+    return {
+        yesterday: yesterdayUsage,
+        weeklyAverage: weeklyAverage,
+        monthlyTotal: monthlyTotal,
+    };
+};
+
 // --- Data Service Exports ---
 export const waterDataService = {
   getUserProfile: (): UserProfile => userProfile,
@@ -174,6 +229,8 @@ export const waterDataService = {
   },
   getAlerts: getAlerts,
   getHistoricalData: generateHistoricalData,
+  saveDailyRecord: saveDailyRecord,
+  getRealHistoricalStats: getRealHistoricalStats,
   getAiInput: (consumption: number, isLeak: boolean): PersonalizedWaterConservationTipsInput => ({
     dailyUsage: parseFloat(consumption.toFixed(1)),
     dailyLimit: userSettings.dailyLimit,

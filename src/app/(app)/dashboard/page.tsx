@@ -14,12 +14,18 @@ import { useState, useEffect, useRef } from 'react';
 import { ref, onValue } from 'firebase/database';
 import { useDatabase } from '@/firebase/provider';
 import { waterDataService } from '@/lib/data';
+import { startOfYesterday } from 'date-fns';
 
 export default function DashboardPage() {
   const database = useDatabase();
   const [totalLiters, setTotalLiters] = useState(0);
   const [flowRate, setFlowRate] = useState(0);
   const lastTimestampRef = useRef<number>(Date.now());
+  const [usageStats, setUsageStats] = useState({
+    yesterday: 0,
+    weeklyAverage: 0,
+    monthlyTotal: 0,
+  });
 
   const settings = waterDataService.getUserSettings();
   const dailyLimit = settings.dailyLimit;
@@ -50,6 +56,17 @@ export default function DashboardPage() {
       }
     );
 
+    const handleMidnightReset = () => {
+      // Save yesterday's final consumption
+      waterDataService.saveDailyRecord(startOfYesterday(), totalLiters);
+
+      // Reset today's consumption
+      setTotalLiters(0);
+
+      // Recalculate and update historical stats
+      setUsageStats(waterDataService.getRealHistoricalStats());
+    };
+
     const now = new Date();
     const night = new Date(
         now.getFullYear(),
@@ -58,28 +75,16 @@ export default function DashboardPage() {
         0, 0, 0
     );
     const msToMidnight = night.getTime() - now.getTime();
-    const timeoutId = setTimeout(() => setTotalLiters(0), msToMidnight);
+    const timeoutId = setTimeout(handleMidnightReset, msToMidnight);
+
+    // Initial calculation of stats
+    setUsageStats(waterDataService.getRealHistoricalStats());
 
     return () => {
       unsubscribeFlowRate();
       clearTimeout(timeoutId);
     };
-  }, [database, flowRate]); 
-
-  // Calculate stats based on historical data
-  const weeklyData = waterDataService.getHistoricalData('Week');
-  const yesterdayUsage = weeklyData.length > 1 ? weeklyData[weeklyData.length - 2].usage : 0;
-  const weeklyAverage = weeklyData.reduce((acc, day) => acc + day.usage, 0) / (weeklyData.length || 1);
-  
-  const monthlyData = waterDataService.getHistoricalData('Month');
-  // Use the last available month as a mock monthly total
-  const monthlyTotal = monthlyData.length > 0 ? monthlyData[monthlyData.length-1].usage : 0;
-
-  const usageStats = {
-      yesterday: yesterdayUsage,
-      weeklyAverage: weeklyAverage,
-      monthlyTotal: monthlyTotal,
-  }
+  }, [database, flowRate, totalLiters]); 
 
   const isLeakDetected = flowRate > 2.0;
 
