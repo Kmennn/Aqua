@@ -1,0 +1,233 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user of the AquaHome application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user."
+        },
+        "name": {
+          "type": "string",
+          "description": "User's full name."
+        },
+        "email": {
+          "type": "string",
+          "description": "User's email address.",
+          "format": "email"
+        },
+        "avatarUrl": {
+          "type": "string",
+          "description": "URL of the user's avatar image.",
+          "format": "uri"
+        },
+        "householdSize": {
+          "type": "number",
+          "description": "Number of people in the user's household."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "email",
+        "householdSize"
+      ]
+    },
+    "WaterConsumptionGoal": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "WaterConsumptionGoal",
+      "type": "object",
+      "description": "Represents the user's water consumption goals.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the water consumption goal."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the User. (Relationship: User 1:N WaterConsumptionGoal)"
+        },
+        "dailyGoal": {
+          "type": "number",
+          "description": "User's daily water consumption goal in liters."
+        },
+        "monthlyGoal": {
+          "type": "number",
+          "description": "User's monthly water consumption goal in liters."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "dailyGoal",
+        "monthlyGoal"
+      ]
+    },
+    "WaterUsage": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "WaterUsage",
+      "type": "object",
+      "description": "Represents a record of water usage at a specific point in time.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the water usage record."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the User. (Relationship: User 1:N WaterUsage)"
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "Timestamp of the water usage record.",
+          "format": "date-time"
+        },
+        "flowRate": {
+          "type": "number",
+          "description": "Water flow rate in liters per minute."
+        },
+        "totalConsumption": {
+          "type": "number",
+          "description": "The total water consumption at time of the record."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "timestamp",
+        "flowRate"
+      ]
+    },
+    "Alert": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Alert",
+      "type": "object",
+      "description": "Represents an alert related to water usage.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the alert."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the User. (Relationship: User 1:N Alert)"
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "Timestamp of when the alert was triggered.",
+          "format": "date-time"
+        },
+        "type": {
+          "type": "string",
+          "description": "Type of alert (e.g., Daily Limit Exceeded, Leak Detected)."
+        },
+        "message": {
+          "type": "string",
+          "description": "Detailed message for the alert."
+        },
+        "isResolved": {
+          "type": "boolean",
+          "description": "Indicates whether the alert has been resolved."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "timestamp",
+        "type",
+        "message",
+        "isResolved"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profiles.  Path-based ownership is used to secure user data.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/waterConsumptionGoals/{goalId}",
+        "definition": {
+          "entityName": "WaterConsumptionGoal",
+          "schema": {
+            "$ref": "#/backend/entities/WaterConsumptionGoal"
+          },
+          "description": "Stores water consumption goals. Path-based ownership secures goals to their respective user.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            },
+            {
+              "name": "goalId",
+              "description": "The unique identifier of the water consumption goal."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/waterUsage/{usageId}",
+        "definition": {
+          "entityName": "WaterUsage",
+          "schema": {
+            "$ref": "#/backend/entities/WaterUsage"
+          },
+          "description": "Stores water usage records. Path-based ownership secures usage to their respective user.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            },
+            {
+              "name": "usageId",
+              "description": "The unique identifier of the water usage record."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/alerts/{alertId}",
+        "definition": {
+          "entityName": "Alert",
+          "schema": {
+            "$ref": "#/backend/entities/Alert"
+          },
+          "description": "Stores alerts. Path-based ownership secures alerts to their respective user.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user."
+            },
+            {
+              "name": "alertId",
+              "description": "The unique identifier of the alert."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to provide a secure, scalable, and easily maintainable database for the AquaHome application. It leverages path-based ownership for user-specific data and avoids `get()` calls in security rules by denormalizing authorization data.\n\n*   **Users Collection:**  The `/users/{userId}` collection stores user profiles.  All other data is stored in subcollections using path-based ownership to ensure clear data separation and simplified security rules.\n*   **WaterConsumptionGoals Collection:** The `/users/{userId}/waterConsumptionGoals/{goalId}` stores water consumption goals. The documents are tied to the user via path-based ownership.\n*   **WaterUsage Collection:** The `/users/{userId}/waterUsage/{usageId}` collection stores water usage data. Documents are owned by the respective user.\n*   **Alerts Collection:** The `/users/{userId}/alerts/{alertId}` collection stores alerts. Documents are owned by the respective user.\n\n**Authorization Independence:** This design achieves authorization independence by using path-based ownership (`/users/{userId}/...`). Security rules can directly verify the `request.auth.uid` against the `{userId}` path parameter, eliminating the need for `get()` calls to parent documents and enabling atomic operations.\n\n**QAPs Support:**\n*   The structure ensures secure `list` operations because all documents within a collection share the same security requirements.  Listing `/users/{userId}/waterUsage` only requires checking if `request.auth.uid == userId`.\n*   No filtering is required in rules because data with different access control requirements are stored in separate collections (path-based ownership)."
+  }
+}
