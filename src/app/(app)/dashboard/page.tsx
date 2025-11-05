@@ -10,7 +10,7 @@ import WaterDropletGauge from '@/components/app/dashboard/water-droplet-gauge';
 import StatsCards from '@/components/app/dashboard/stats-cards';
 import UsageLimitCard from '@/components/app/dashboard/usage-limit-card';
 import RecentAlertsCard from '@/components/app/dashboard/recent-alerts-card';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { ref, onValue } from 'firebase/database';
 import { useDatabase } from '@/firebase/provider';
 import { waterDataService } from '@/lib/data';
@@ -19,6 +19,7 @@ export default function DashboardPage() {
   const database = useDatabase();
   const [totalLiters, setTotalLiters] = useState(0);
   const [flowRate, setFlowRate] = useState(0);
+  const lastTimestampRef = useRef<number>(Date.now());
 
   const settings = waterDataService.getUserSettings();
   const dailyLimit = settings.dailyLimit;
@@ -26,28 +27,24 @@ export default function DashboardPage() {
   useEffect(() => {
     if (!database) return;
 
-    const totalLitersRef = ref(database, 'FlowSensor/TotalLiters');
+    // We will now only listen to FlowRate and calculate TotalLiters from it.
     const flowRateRef = ref(database, 'FlowSensor/FlowRate');
-
-    const unsubscribeTotalLiters = onValue(
-      totalLitersRef,
-      (snapshot) => {
-        const data = snapshot.val();
-        if (data !== null && typeof data === 'number') {
-          setTotalLiters(data);
-        }
-      },
-      (error) => {
-        console.error('Error fetching Total Liters from RTDB:', error);
-      }
-    );
 
     const unsubscribeFlowRate = onValue(
       flowRateRef,
       (snapshot) => {
-        const data = snapshot.val();
-        if (data !== null && typeof data === 'number') {
-          setFlowRate(data);
+        const newFlowRate = snapshot.val();
+        if (newFlowRate !== null && typeof newFlowRate === 'number') {
+          const now = Date.now();
+          const timeElapsedSeconds = (now - lastTimestampRef.current) / 1000;
+          
+          // flowRate is in Liters Per Minute, so we calculate consumption for the elapsed time.
+          const consumptionSinceLastUpdate = (flowRate / 60) * timeElapsedSeconds;
+
+          setTotalLiters((prevTotal) => prevTotal + consumptionSinceLastUpdate);
+          setFlowRate(newFlowRate);
+
+          lastTimestampRef.current = now;
         }
       },
       (error) => {
@@ -55,11 +52,22 @@ export default function DashboardPage() {
       }
     );
 
+    // Reset total consumption at midnight
+    const now = new Date();
+    const night = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() + 1,
+        0, 0, 0
+    );
+    const msToMidnight = night.getTime() - now.getTime();
+    const timeoutId = setTimeout(() => setTotalLiters(0), msToMidnight);
+
     return () => {
-      unsubscribeTotalLiters();
       unsubscribeFlowRate();
+      clearTimeout(timeoutId);
     };
-  }, [database]);
+  }, [database, flowRate]); // Add flowRate to dependency array to correctly calculate usage
 
   // Derive stats from live data
   const yesterdayUsage = totalLiters * 0.95; // Mocking yesterday's data for comparison

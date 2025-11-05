@@ -1,16 +1,15 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Lightbulb } from 'lucide-react';
 import {
   AIInsightsContent,
   AIInsightsContentSkeleton,
 } from '@/components/app/ai-insights/ai-insights-content';
 import { getAITipsAction } from '@/lib/actions';
-import { waterDataService } from '@/lib/data';
-import { PersonalizedWaterConservationTipsOutput } from '@/ai/flows/personalized-water-conservation-tips';
 import { useDatabase } from '@/firebase';
 import { ref, onValue } from 'firebase/database';
+import { PersonalizedWaterConservationTipsOutput } from '@/ai/flows/personalized-water-conservation-tips';
 
 export default function AiInsightsPage() {
   const database = useDatabase();
@@ -19,32 +18,51 @@ export default function AiInsightsPage() {
   const [loading, setLoading] = useState(true);
   const [totalLiters, setTotalLiters] = useState(0);
   const [flowRate, setFlowRate] = useState(0);
+  const lastTimestampRef = useRef<number>(Date.now());
   
   useEffect(() => {
     if (!database) return;
 
-    const totalLitersRef = ref(database, 'FlowSensor/TotalLiters');
     const flowRateRef = ref(database, 'FlowSensor/FlowRate');
 
-    const unsubscribeTotalLiters = onValue(totalLitersRef, (snapshot) => {
-      const data = snapshot.val();
-      if (data !== null) setTotalLiters(data);
-    });
-
     const unsubscribeFlowRate = onValue(flowRateRef, (snapshot) => {
-      const data = snapshot.val();
-      if (data !== null) setFlowRate(data);
+        const newFlowRate = snapshot.val();
+        if (newFlowRate !== null && typeof newFlowRate === 'number') {
+          const now = Date.now();
+          const timeElapsedSeconds = (now - lastTimestampRef.current) / 1000;
+          
+          // flowRate is in Liters Per Minute, so we calculate consumption for the elapsed time.
+          const consumptionSinceLastUpdate = (flowRate / 60) * timeElapsedSeconds;
+
+          setTotalLiters((prevTotal) => prevTotal + consumptionSinceLastUpdate);
+          setFlowRate(newFlowRate);
+
+          lastTimestampRef.current = now;
+        }
     });
+    
+    // Reset total consumption at midnight
+    const now = new Date();
+    const night = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() + 1,
+        0, 0, 0
+    );
+    const msToMidnight = night.getTime() - now.getTime();
+    const timeoutId = setTimeout(() => setTotalLiters(0), msToMidnight);
+
 
     return () => {
-      unsubscribeTotalLiters();
       unsubscribeFlowRate();
+      clearTimeout(timeoutId);
     };
-  }, [database]);
+  }, [database, flowRate]);
 
   useEffect(() => {
     async function fetchTips() {
-      if (totalLiters === 0) return; // Don't fetch tips if we have no data
+      if (totalLiters === 0 && flowRate === 0) return; // Don't fetch tips if we have no data
+      setLoading(true);
       try {
         const isLeakDetected = flowRate > 2.0; // Simple leak detection logic
         const fetchedTips = await getAITipsAction(totalLiters, isLeakDetected);
@@ -55,7 +73,10 @@ export default function AiInsightsPage() {
         setLoading(false);
       }
     }
-    fetchTips();
+    // Fetch tips when totalLiters has a meaningful value or flowRate changes
+    if (totalLiters > 1 || flowRate > 0) {
+        fetchTips();
+    }
   }, [totalLiters, flowRate]);
   
   const isLeakDetected = flowRate > 2.0;
