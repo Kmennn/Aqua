@@ -27,7 +27,6 @@ export default function DashboardPage() {
   useEffect(() => {
     if (!database) return;
 
-    // We will now only listen to FlowRate and calculate TotalLiters from it.
     const flowRateRef = ref(database, 'FlowSensor/FlowRate');
 
     const unsubscribeFlowRate = onValue(
@@ -38,7 +37,6 @@ export default function DashboardPage() {
           const now = Date.now();
           const timeElapsedSeconds = (now - lastTimestampRef.current) / 1000;
           
-          // flowRate is in Liters Per Minute, so we calculate consumption for the elapsed time.
           const consumptionSinceLastUpdate = (flowRate / 60) * timeElapsedSeconds;
 
           setTotalLiters((prevTotal) => prevTotal + consumptionSinceLastUpdate);
@@ -52,7 +50,6 @@ export default function DashboardPage() {
       }
     );
 
-    // Reset total consumption at midnight
     const now = new Date();
     const night = new Date(
         now.getFullYear(),
@@ -67,12 +64,16 @@ export default function DashboardPage() {
       unsubscribeFlowRate();
       clearTimeout(timeoutId);
     };
-  }, [database, flowRate]); // Add flowRate to dependency array to correctly calculate usage
+  }, [database, flowRate]); 
 
-  // Derive stats from live data
-  const yesterdayUsage = totalLiters * 0.95; // Mocking yesterday's data for comparison
-  const weeklyAverage = totalLiters * 6.8 / 7; // Mocking
-  const monthlyTotal = totalLiters * 28; // Mocking
+  // Calculate stats based on historical data
+  const weeklyData = waterDataService.getHistoricalData('Week');
+  const yesterdayUsage = weeklyData.length > 1 ? weeklyData[weeklyData.length - 2].usage : 0;
+  const weeklyAverage = weeklyData.reduce((acc, day) => acc + day.usage, 0) / (weeklyData.length || 1);
+  
+  const monthlyData = waterDataService.getHistoricalData('Month');
+  // Use the last available month as a mock monthly total
+  const monthlyTotal = monthlyData.length > 0 ? monthlyData[monthlyData.length-1].usage : 0;
 
   const usageStats = {
       yesterday: yesterdayUsage,
@@ -80,7 +81,6 @@ export default function DashboardPage() {
       monthlyTotal: monthlyTotal,
   }
 
-  // A simple heuristic for leak detection for the UI
   const isLeakDetected = flowRate > 2.0;
 
   return (
