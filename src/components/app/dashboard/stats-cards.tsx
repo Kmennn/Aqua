@@ -1,11 +1,9 @@
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { waterDataService } from '@/lib/data';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 
 type Stat = {
@@ -16,36 +14,43 @@ type Stat = {
   changeText: string;
 };
 
-export default function StatsCards() {
-  const statsData = waterDataService.getUsageStats();
+interface StatsCardsProps {
+  stats: {
+    yesterday: number;
+    weeklyAverage: number;
+    monthlyTotal: number;
+  }
+}
 
-  const stats: Stat[] = [
+export default function StatsCards({ stats }: StatsCardsProps) {
+  
+  const displayStats: Stat[] = [
     {
       title: "Yesterday's Usage",
-      value: statsData.yesterday.toFixed(1),
+      value: stats.yesterday.toFixed(1),
       unit: 'L',
-      change: 5,
+      change: 5, // Mock change data
       changeText: 'vs yesterday',
     },
     {
       title: 'Weekly Average',
-      value: statsData.weeklyAverage.toFixed(1),
+      value: stats.weeklyAverage.toFixed(1),
       unit: 'L',
-      change: -2,
+      change: -2, // Mock change data
       changeText: 'vs last week',
     },
     {
       title: 'Monthly Total',
-      value: statsData.monthlyTotal.toFixed(1),
+      value: stats.monthlyTotal.toFixed(1),
       unit: 'L',
-      change: 8,
+      change: 8, // Mock change data
       changeText: 'vs last month',
     },
   ];
 
   return (
     <>
-      {stats.map((stat, index) => (
+      {displayStats.map((stat) => (
         <Card
           key={stat.title}
           className="shadow-sm hover:shadow-md transition-shadow duration-300"

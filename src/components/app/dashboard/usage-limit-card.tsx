@@ -7,10 +7,13 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
-import { waterDataService } from '@/lib/data';
 
-export default function UsageLimitCard() {
-  const { current, limit } = waterDataService.getProgressBarData();
+interface UsageLimitCardProps {
+    current: number;
+    limit: number;
+}
+
+export default function UsageLimitCard({ current, limit }: UsageLimitCardProps) {
   const percentage = (current / limit) * 100;
   const isOverLimit = percentage > 100;
 

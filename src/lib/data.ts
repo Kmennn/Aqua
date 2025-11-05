@@ -8,9 +8,6 @@ import {
 import { type PersonalizedWaterConservationTipsInput } from '@/ai/flows/personalized-water-conservation-tips';
 import { PlaceHolderImages } from './placeholder-images';
 
-// --- Data Simulation Configuration ---
-export const SIMULATE_LEAK = false; // Set to true to test leak detection UI
-
 // --- Simple Event Emitter ---
 type EventListener = (data?: any) => void;
 const events: Record<string, EventListener[]> = {};
@@ -68,32 +65,11 @@ let userSettings: UserSettings = {
   smartMeterStatus: 'Online',
 };
 
-// --- Real-time & Summary Data ---
-let todayConsumption = 285.7; // Start with a base value
-let realTimeFlow = 1.2; // Base flow rate
-
-const updateUsage = () => {
-  // Simulate continuous usage
-  const randomIncrement = Math.random() * 0.1;
-  todayConsumption += randomIncrement;
-  // Simulate fluctuating flow
-  realTimeFlow = 1.2 + (Math.random() - 0.5) * 0.5;
-  if (SIMULATE_LEAK) {
-    todayConsumption += 0.5; // Simulate faster consumption due to leak
-    realTimeFlow += 2.0; // Simulate higher constant flow due to leak
-  }
-  emit('usageUpdated');
-};
-
-if (typeof window !== 'undefined') {
-  setInterval(updateUsage, 3000); // Update every 3 seconds
-}
-
 // --- Alerts ---
-const getAlerts = (): Alert[] => {
+const getAlerts = (todayConsumption: number, isLeak: boolean): Alert[] => {
     let alerts: Alert[] = [];
     
-    if (SIMULATE_LEAK && userSettings.notifications.leakAlerts) {
+    if (isLeak && userSettings.notifications.leakAlerts) {
       alerts.unshift({
         id: 'leak-alert',
         type: 'danger',
@@ -196,25 +172,14 @@ export const waterDataService = {
     userSettings = newSettings;
     emit('settingsUpdated');
   },
-  getRealTimeFlow: (): number => realTimeFlow,
-  getTodayConsumption: (): number => todayConsumption,
-  getUsageStats: () => ({
-    yesterday: 280.5,
-    weeklyAverage: 265.8,
-    monthlyTotal: 6890.2,
-  }),
-  getProgressBarData: () => ({
-    current: todayConsumption,
-    limit: userSettings.dailyLimit,
-  }),
   getAlerts: getAlerts,
   getHistoricalData: generateHistoricalData,
-  getAiInput: (): PersonalizedWaterConservationTipsInput => ({
-    dailyUsage: parseFloat(todayConsumption.toFixed(1)),
+  getAiInput: (consumption: number, isLeak: boolean): PersonalizedWaterConservationTipsInput => ({
+    dailyUsage: parseFloat(consumption.toFixed(1)),
     dailyLimit: userSettings.dailyLimit,
     householdSize: userSettings.householdSize,
-    peakUsageTime: '7-9 AM',
-    leakDetected: SIMULATE_LEAK,
+    peakUsageTime: '7-9 AM', // This is still static for now
+    leakDetected: isLeak,
   }),
   on,
   off,

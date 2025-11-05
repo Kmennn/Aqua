@@ -24,9 +24,9 @@ const mockTips: PersonalizedWaterConservationTipsOutput = [
     },
 ];
 
-export async function getAITipsAction(): Promise<PersonalizedWaterConservationTipsOutput> {
+export async function getAITipsAction(consumption: number, isLeak: boolean): Promise<PersonalizedWaterConservationTipsOutput> {
   try {
-    const aiInput = waterDataService.getAiInput();
+    const aiInput = waterDataService.getAiInput(consumption, isLeak);
     const tips = await getPersonalizedWaterConservationTips(aiInput);
     
     if (!tips || tips.length === 0) {

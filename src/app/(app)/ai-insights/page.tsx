@@ -9,19 +9,45 @@ import {
 import { getAITipsAction } from '@/lib/actions';
 import { waterDataService } from '@/lib/data';
 import { PersonalizedWaterConservationTipsOutput } from '@/ai/flows/personalized-water-conservation-tips';
+import { useDatabase } from '@/firebase';
+import { ref, onValue } from 'firebase/database';
 
 export default function AiInsightsPage() {
+  const database = useDatabase();
   const [tips, setTips] =
     useState<PersonalizedWaterConservationTipsOutput | null>(null);
   const [loading, setLoading] = useState(true);
-  const [leakDetected, setLeakDetected] = useState(false);
+  const [totalLiters, setTotalLiters] = useState(0);
+  const [flowRate, setFlowRate] = useState(0);
+  
+  useEffect(() => {
+    if (!database) return;
+
+    const totalLitersRef = ref(database, 'FlowSensor/TotalLiters');
+    const flowRateRef = ref(database, 'FlowSensor/FlowRate');
+
+    const unsubscribeTotalLiters = onValue(totalLitersRef, (snapshot) => {
+      const data = snapshot.val();
+      if (data !== null) setTotalLiters(data);
+    });
+
+    const unsubscribeFlowRate = onValue(flowRateRef, (snapshot) => {
+      const data = snapshot.val();
+      if (data !== null) setFlowRate(data);
+    });
+
+    return () => {
+      unsubscribeTotalLiters();
+      unsubscribeFlowRate();
+    };
+  }, [database]);
 
   useEffect(() => {
     async function fetchTips() {
+      if (totalLiters === 0) return; // Don't fetch tips if we have no data
       try {
-        const { leakDetected: isLeakDetected } = waterDataService.getAiInput();
-        setLeakDetected(isLeakDetected);
-        const fetchedTips = await getAITipsAction();
+        const isLeakDetected = flowRate > 2.0; // Simple leak detection logic
+        const fetchedTips = await getAITipsAction(totalLiters, isLeakDetected);
         setTips(fetchedTips);
       } catch (error) {
         console.error('Failed to fetch AI tips:', error);
@@ -30,7 +56,9 @@ export default function AiInsightsPage() {
       }
     }
     fetchTips();
-  }, []);
+  }, [totalLiters, flowRate]);
+  
+  const isLeakDetected = flowRate > 2.0;
 
   return (
     <div className="space-y-8">
@@ -47,7 +75,7 @@ export default function AiInsightsPage() {
       {loading ? (
         <AIInsightsContentSkeleton />
       ) : (
-        <AIInsightsContent tips={tips!} leakDetected={leakDetected} />
+        <AIInsightsContent tips={tips!} leakDetected={isLeakDetected} />
       )}
     </div>
   );
