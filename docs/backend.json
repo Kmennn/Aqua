@@ -141,6 +141,23 @@
         "message",
         "isResolved"
       ]
+    },
+    "FlowReading": {
+      "title": "FlowReading",
+      "type": "object",
+      "description": "Represents a single reading from the flow sensor.",
+      "properties": {
+        "flowRate": {
+          "type": "number",
+          "description": "The flow rate in liters per minute."
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The time the reading was taken."
+        }
+      },
+      "required": ["flowRate", "timestamp"]
     }
   },
   "auth": {
@@ -223,6 +240,20 @@
             {
               "name": "alertId",
               "description": "The unique identifier of the alert."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/flowReadings/{readingId}",
+        "definition": {
+          "entityName": "FlowReading",
+          "schema": { "$ref": "#/backend/entities/FlowReading" },
+          "description": "Stores real-time readings from the flow sensor.",
+          "params": [
+            {
+              "name": "readingId",
+              "description": "The unique identifier of the flow reading."
             }
           ]
         }

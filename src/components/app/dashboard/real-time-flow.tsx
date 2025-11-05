@@ -1,21 +1,31 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { waterDataService } from '@/lib/data';
+import { collection, query, orderBy, limit, onSnapshot } from 'firebase/firestore';
+import { useFirestore } from '@/firebase';
 
 export default function RealTimeFlow() {
   const [flow, setFlow] = useState(0);
+  const firestore = useFirestore();
 
   useEffect(() => {
-    // Set initial value
-    setFlow(waterDataService.getRealTimeFlow());
+    if (!firestore) return;
 
-    const interval = setInterval(() => {
-      setFlow(waterDataService.getRealTimeFlow());
-    }, 3000);
+    const readingsCol = collection(firestore, 'flowReadings');
+    const q = query(readingsCol, orderBy('timestamp', 'desc'), limit(1));
 
-    return () => clearInterval(interval);
-  }, []);
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      if (!snapshot.empty) {
+        const latestReading = snapshot.docs[0].data();
+        setFlow(latestReading.flowRate);
+      }
+    }, (error) => {
+      console.error("Error fetching real-time flow:", error);
+      // You could potentially emit a global error here too
+    });
+
+    return () => unsubscribe();
+  }, [firestore]);
 
   return (
     <div className="flex items-baseline gap-2">
