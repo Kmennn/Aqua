@@ -10,17 +10,15 @@ import WaterDropletGauge from '@/components/app/dashboard/water-droplet-gauge';
 import StatsCards from '@/components/app/dashboard/stats-cards';
 import UsageLimitCard from '@/components/app/dashboard/usage-limit-card';
 import RecentAlertsCard from '@/components/app/dashboard/recent-alerts-card';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { ref, onValue } from 'firebase/database';
 import { useDatabase } from '@/firebase/provider';
 import { waterDataService } from '@/lib/data';
-import { format } from 'date-fns';
 
 export default function DashboardPage() {
   const database = useDatabase();
   const [totalLiters, setTotalLiters] = useState(0);
   const [flowRate, setFlowRate] = useState(0);
-  const lastTimestampRef = useRef<number>(Date.now());
   const [usageStats, setUsageStats] = useState({
     yesterday: 0,
     weeklyAverage: 0,
@@ -30,68 +28,38 @@ export default function DashboardPage() {
   const settings = waterDataService.getUserSettings();
   const dailyLimit = settings.dailyLimit;
 
-  // Effect for initializing state from localStorage
-  useEffect(() => {
-    const todayStr = format(new Date(), 'yyyy-MM-dd');
-    const { consumption: todaysConsumption, lastUpdate } = waterDataService.getTodaysRecord();
-    
-    // If it's a new day, reset consumption. Otherwise, start from where we left off.
-    if (lastUpdate !== todayStr) {
-      setTotalLiters(0);
-      waterDataService.saveDailyRecord(new Date(), 0); // Start a new record for today
-    } else {
-      setTotalLiters(todaysConsumption);
-    }
-    
-    // Initial calculation of historical stats
-    setUsageStats(waterDataService.getRealHistoricalStats());
-  }, []);
-
-
   useEffect(() => {
     if (!database) return;
 
     const flowRateRef = ref(database, 'FlowSensor/FlowRate');
+    const totalLitersRef = ref(database, 'FlowSensor/TotalVolume');
 
-    const unsubscribeFlowRate = onValue(
-      flowRateRef,
-      (snapshot) => {
+    const unsubscribeFlowRate = onValue(flowRateRef, (snapshot) => {
         const newFlowRate = snapshot.val();
         if (newFlowRate !== null && typeof newFlowRate === 'number') {
-          const now = Date.now();
-          const timeElapsedSeconds = (now - lastTimestampRef.current) / 1000;
-          
-          // Only calculate consumption if time has passed
-          if (timeElapsedSeconds > 0) {
-            const consumptionSinceLastUpdate = (flowRate / 60) * timeElapsedSeconds;
-            
-            setTotalLiters((prevTotal) => {
-              const newTotal = prevTotal + consumptionSinceLastUpdate;
-              // Persist today's new total immediately
-              waterDataService.saveDailyRecord(new Date(), newTotal);
-              return newTotal;
-            });
-          }
-
-          setFlowRate(newFlowRate);
-          lastTimestampRef.current = now;
+            setFlowRate(newFlowRate);
         }
-      },
-      (error) => {
-        console.error('Error fetching Flow Rate from RTDB:', error);
-      }
-    );
+    });
     
-    // Recalculate historical stats whenever totalLiters changes to keep cards updated
-    if (totalLiters > 0) {
-        setUsageStats(waterDataService.getRealHistoricalStats());
-    }
+    const unsubscribeTotalLiters = onValue(totalLitersRef, (snapshot) => {
+        const newTotalLiters = snapshot.val();
+        if (newTotalLiters !== null && typeof newTotalLiters === 'number') {
+            setTotalLiters(newTotalLiters);
+        }
+    });
 
+    const fetchStats = async () => {
+      const stats = await waterDataService.getRealHistoricalStats(database);
+      setUsageStats(stats);
+    };
+
+    fetchStats();
 
     return () => {
       unsubscribeFlowRate();
+      unsubscribeTotalLiters();
     };
-  }, [database, flowRate, totalLiters]); // Depend on flowRate and totalLiters to re-evaluate stats when flow changes.
+  }, [database]);
 
   const isLeakDetected = flowRate > 2.0;
 

@@ -1,5 +1,6 @@
 
-import { format, sub, startOfYesterday, startOfWeek, startOfMonth, isToday, endOfYesterday, eachDayOfInterval, getMonth, getYear, endOfWeek } from 'date-fns';
+import { format, sub, startOfYesterday, startOfWeek, startOfMonth, eachDayOfInterval, getMonth, getYear, endOfWeek } from 'date-fns';
+import { ref, get, child, Database } from 'firebase/database';
 import {
   type Alert,
   type HistoricalData,
@@ -110,61 +111,40 @@ const getAlerts = (todayConsumption: number, isLeak: boolean): Alert[] => {
     return alerts;
 }
 
-// --- Historical Data Persistence (localStorage) ---
-type DailyRecord = { date: string; usage: number };
 
-const getDailyRecords = (): DailyRecord[] => {
-  if (typeof window === 'undefined') return [];
-  const storedData = localStorage.getItem('dailyWaterUsage');
-  return storedData ? JSON.parse(storedData) : [];
-};
-
-const getTodaysRecord = (): { consumption: number; lastUpdate: string } => {
-    if (typeof window === 'undefined') return { consumption: 0, lastUpdate: '' };
-    const records = getDailyRecords();
-    const todayStr = format(new Date(), 'yyyy-MM-dd');
-    const todayRecord = records.find(rec => rec.date === todayStr);
-    return {
-        consumption: todayRecord ? todayRecord.usage : 0,
-        lastUpdate: todayRecord ? todayRecord.date : ''
-    };
-};
+// --- Historical Data Generation from Firebase ---
+type FlowLog = { [hour: string]: number }; // e.g. { "00": 10.5, "01": 12.3, ... }
+type DailyLog = { [date: string]: FlowLog }; // e.g. { "2024-07-28": { ... } }
 
 
-const saveDailyRecord = (date: Date, usage: number) => {
-  if (typeof window === 'undefined') return;
-  const records = getDailyRecords();
-  const dateString = format(date, 'yyyy-MM-dd');
-  const existingRecordIndex = records.findIndex(rec => rec.date === dateString);
-
-  if (existingRecordIndex > -1) {
-    records[existingRecordIndex].usage = usage;
-  } else {
-    records.push({ date: dateString, usage });
+const getHistoricalData = async (
+  period: 'Day' | 'Week' | 'Month',
+  db: Database
+): Promise<HistoricalData[]> => {
+  const flowLogsRef = ref(db, 'FlowLogs');
+  const snapshot = await get(flowLogsRef);
+  if (!snapshot.exists()) {
+    return [];
   }
-
-  // Keep only the last 35 days of data
-  records.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  const recentRecords = records.slice(0, 35);
-  
-  localStorage.setItem('dailyWaterUsage', JSON.stringify(recentRecords));
-};
-
-
-// --- Historical Data Generation ---
-const getHistoricalData = (
-  period: 'Day' | 'Week' | 'Month'
-): HistoricalData[] => {
+  const allLogs: DailyLog = snapshot.val();
   const data: HistoricalData[] = [];
   const now = new Date();
-  
-  const realRecords = getDailyRecords();
 
   switch (period) {
     case 'Day':
-      // Real hourly data is not stored, so we return empty.
-      // The component will show a message.
-      return [];
+      const todayStr = format(now, 'yyyy-MM-dd');
+      const todayLog = allLogs[todayStr];
+      if (!todayLog) return [];
+      
+      for (let i = 0; i < 24; i++) {
+        const hour = i.toString().padStart(2, '0');
+        data.push({
+          name: `${hour}:00`,
+          usage: todayLog[hour] || 0,
+        });
+      }
+      return data;
+      
     case 'Week':
       const startOfCurrentWeek = startOfWeek(now, { weekStartsOn: 1 });
       const daysOfWeek = eachDayOfInterval({
@@ -174,23 +154,29 @@ const getHistoricalData = (
 
       for (const day of daysOfWeek) {
         const dateString = format(day, 'yyyy-MM-dd');
-        const record = realRecords.find(r => r.date === dateString);
+        const dayLog = allLogs[dateString];
+        const dailyTotal = dayLog ? Object.values(dayLog).reduce((sum, val) => sum + val, 0) : 0;
         data.push({
           name: format(day, 'EEE'),
-          // Use real data if available, otherwise 0
-          usage: record ? parseFloat(record.usage.toFixed(1)) : 0, 
+          usage: parseFloat(dailyTotal.toFixed(1)), 
         });
       }
       return data;
+
     case 'Month':
-       // This will show total usage for the last 12 months.
        for (let i = 11; i >= 0; i--) {
         const date = sub(now, { months: i });
-        const monthRecords = realRecords.filter(r => {
-            const recordDate = new Date(r.date);
-            return getMonth(recordDate) === getMonth(date) && getYear(recordDate) === getYear(date);
-        });
-        const monthTotal = monthRecords.reduce((acc, r) => acc + r.usage, 0);
+        const targetMonth = getMonth(date);
+        const targetYear = getYear(date);
+        
+        let monthTotal = 0;
+        for (const dateStr in allLogs) {
+            const logDate = new Date(dateStr);
+            if(getMonth(logDate) === targetMonth && getYear(logDate) === targetYear) {
+                const dayLog = allLogs[dateStr];
+                monthTotal += Object.values(dayLog).reduce((sum, val) => sum + val, 0);
+            }
+        }
 
         data.push({
           name: format(date, 'MMM'),
@@ -201,32 +187,43 @@ const getHistoricalData = (
   }
 };
 
-const getRealHistoricalStats = () => {
-    const records = getDailyRecords();
-    if (records.length === 0) {
-        return { yesterday: 0, weeklyAverage: 0, monthlyTotal: 0 };
+const getRealHistoricalStats = async (db: Database) => {
+    const flowLogsRef = ref(db, 'FlowLogs');
+    const snapshot = await get(flowLogsRef);
+    if (!snapshot.exists()) {
+       return { yesterday: 0, weeklyAverage: 0, monthlyTotal: 0 };
     }
-
+    const allLogs: DailyLog = snapshot.val();
+    
+    // Yesterday's usage
     const yesterdayStr = format(startOfYesterday(), 'yyyy-MM-dd');
-    const yesterdayRecord = records.find(r => r.date === yesterdayStr);
-    const yesterdayUsage = yesterdayRecord ? yesterdayRecord.usage : 0;
+    const yesterdayLog = allLogs[yesterdayStr];
+    const yesterdayUsage = yesterdayLog ? Object.values(yesterdayLog).reduce((sum, val) => sum + val, 0) : 0;
+    
+    // Weekly Average
+    const last7Days = eachDayOfInterval({ start: sub(new Date(), { days: 6 }), end: new Date() });
+    let weeklyTotal = 0;
+    let daysWithData = 0;
+    for (const day of last7Days) {
+        const dateString = format(day, 'yyyy-MM-dd');
+        const dayLog = allLogs[dateString];
+        if (dayLog) {
+            weeklyTotal += Object.values(dayLog).reduce((sum, val) => sum + val, 0);
+            daysWithData++;
+        }
+    }
+    const weeklyAverage = daysWithData > 0 ? weeklyTotal / daysWithData : 0;
 
-    const startOfThisWeek = startOfWeek(new Date(), { weekStartsOn: 1 });
-    const lastDayOfLastWeek = endOfYesterday(); // up to yesterday
-    const weekRecords = records.filter(r => {
-        const recordDate = new Date(r.date);
-        return recordDate >= startOfThisWeek && recordDate <= lastDayOfLastWeek;
-    });
-
-    const weeklyTotal = weekRecords.reduce((acc, r) => acc + r.usage, 0);
-    const weeklyAverage = weekRecords.length > 0 ? weeklyTotal / weekRecords.length : 0;
-
+    // Monthly Total
     const startOfThisMonth = startOfMonth(new Date());
-    const monthRecords = records.filter(r => {
-        const recordDate = new Date(r.date);
-        return recordDate >= startOfThisMonth && recordDate <= lastDayOfLastWeek;
-    });
-    const monthlyTotal = monthRecords.reduce((acc, r) => acc + r.usage, 0);
+    let monthlyTotal = 0;
+    for (const dateStr in allLogs) {
+        const logDate = new Date(dateStr);
+        if (logDate >= startOfThisMonth) {
+            const dayLog = allLogs[dateStr];
+            monthlyTotal += Object.values(dayLog).reduce((sum, val) => sum + val, 0);
+        }
+    }
 
     return {
         yesterday: yesterdayUsage,
@@ -252,8 +249,6 @@ export const waterDataService = {
   },
   getAlerts: getAlerts,
   getHistoricalData: getHistoricalData,
-  saveDailyRecord: saveDailyRecord,
-  getTodaysRecord: getTodaysRecord,
   getRealHistoricalStats: getRealHistoricalStats,
   getAiInput: (consumption: number, isLeak: boolean): PersonalizedWaterConservationTipsInput => ({
     dailyUsage: parseFloat(consumption.toFixed(1)),

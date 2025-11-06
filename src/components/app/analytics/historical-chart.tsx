@@ -17,8 +17,8 @@ import {
   ChartConfig,
   ChartLegendContent,
 } from '@/components/ui/chart';
-import { waterDataService } from '@/lib/data';
 import { Info } from 'lucide-react';
+import { type HistoricalData } from '@/lib/types';
 
 export type Period = 'Day' | 'Week' | 'Month';
 
@@ -31,17 +31,17 @@ const chartConfig = {
 
 interface HistoricalChartProps {
     period: Period;
+    data: HistoricalData[];
 }
 
-export function HistoricalChart({ period }: HistoricalChartProps) {
-  const chartData = waterDataService.getHistoricalData(period);
+export function HistoricalChart({ period, data: chartData }: HistoricalChartProps) {
   
-  if (period === 'Day' && chartData.length === 0) {
+  if (chartData.length === 0) {
     return (
       <div className="h-[400px] w-full flex flex-col items-center justify-center gap-4 bg-muted/50 rounded-lg">
           <Info className='h-10 w-10 text-muted-foreground' />
           <p className='text-muted-foreground text-center max-w-sm'>
-            Hourly data is not available. Real-time consumption is tracked for the current day, but not stored historically on an hourly basis.
+            No historical data available for the selected period. Ensure your sensor is logging data to the 'FlowLogs' path in your database.
           </p>
       </div>
     )

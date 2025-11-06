@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -12,15 +12,38 @@ import {
 import { Download, Sunrise, Sunset, ArrowDown, ArrowUp } from 'lucide-react';
 import { HistoricalChart, type Period } from '@/components/app/analytics/historical-chart';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { waterDataService } from '@/lib/data';
+import type { HistoricalData } from '@/lib/types';
+import { useDatabase } from '@/firebase';
 
 export default function AnalyticsPage() {
   const [period, setPeriod] = useState<Period>('Week');
+  const [historicalData, setHistoricalData] = useState<HistoricalData[]>([]);
+  const [comparison, setComparison] = useState({
+    current: 0,
+    previous: 0,
+    change: 0,
+  });
+  const database = useDatabase();
 
-  const comparison = {
-    current: 1630,
-    previous: 1863,
-    change: -12.5
-  }
+  useEffect(() => {
+    if (!database) return;
+  
+    const fetchData = async () => {
+      const data = await waterDataService.getHistoricalData(period, database);
+      setHistoricalData(data);
+    };
+
+    fetchData();
+
+    // Setup comparison data (can also be derived from real data in a real app)
+    // For now, keeping it simple
+    if (period === 'Week') {
+        // This could be calculated from getHistoricalData for the previous week
+        setComparison({ current: 1630, previous: 1863, change: -12.5 });
+    }
+
+  }, [period, database]);
 
   return (
     <div className="space-y-8">
@@ -48,7 +71,7 @@ export default function AnalyticsPage() {
           </Tabs>
         </CardHeader>
         <CardContent>
-          <HistoricalChart period={period} />
+          <HistoricalChart period={period} data={historicalData} />
         </CardContent>
       </Card>
 
