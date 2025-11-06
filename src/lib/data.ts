@@ -1,5 +1,5 @@
 
-import { format, sub, startOfYesterday, startOfWeek, startOfMonth, isToday, endOfYesterday, eachDayOfInterval, getMonth, getYear } from 'date-fns';
+import { format, sub, startOfYesterday, startOfWeek, startOfMonth, isToday, endOfYesterday, eachDayOfInterval, getMonth, getYear, endOfWeek } from 'date-fns';
 import {
   type Alert,
   type HistoricalData,
@@ -158,27 +158,18 @@ const getHistoricalData = (
   const data: HistoricalData[] = [];
   const now = new Date();
   
-  // Use real records for weekly and monthly if available
   const realRecords = getDailyRecords();
 
   switch (period) {
     case 'Day':
-       // Hourly data is still mock as we don't store it
-       const baseHourlyUsage = [
-         2, 2, 2, 3, 4, 15, 25, 20, 18, 10, 8, 7, 
-         6, 7, 8, 10, 15, 22, 28, 25, 20, 10, 5, 3
-       ];
-       for (let i = 0; i < 24; i++) {
-        data.push({
-          name: `${i}:00`,
-          usage: baseHourlyUsage[i] + parseFloat((Math.random() * 2 - 1).toFixed(1)),
-        });
-      }
-      return data;
+      // Real hourly data is not stored, so we return empty.
+      // The component will show a message.
+      return [];
     case 'Week':
+      const startOfCurrentWeek = startOfWeek(now, { weekStartsOn: 1 });
       const daysOfWeek = eachDayOfInterval({
-        start: startOfWeek(now, { weekStartsOn: 1 }),
-        end: now,
+        start: startOfCurrentWeek,
+        end: endOfWeek(now, { weekStartsOn: 1 }),
       });
 
       for (const day of daysOfWeek) {

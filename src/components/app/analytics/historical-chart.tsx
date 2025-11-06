@@ -18,6 +18,7 @@ import {
   ChartLegendContent,
 } from '@/components/ui/chart';
 import { waterDataService } from '@/lib/data';
+import { Info } from 'lucide-react';
 
 export type Period = 'Day' | 'Week' | 'Month';
 
@@ -34,8 +35,21 @@ interface HistoricalChartProps {
 
 export function HistoricalChart({ period }: HistoricalChartProps) {
   const chartData = waterDataService.getHistoricalData(period);
+  
+  if (period === 'Day' && chartData.length === 0) {
+    return (
+      <div className="h-[400px] w-full flex flex-col items-center justify-center gap-4 bg-muted/50 rounded-lg">
+          <Info className='h-10 w-10 text-muted-foreground' />
+          <p className='text-muted-foreground text-center max-w-sm'>
+            Hourly data is not available. Real-time consumption is tracked for the current day, but not stored historically on an hourly basis.
+          </p>
+      </div>
+    )
+  }
+  
   const maxUsage = Math.max(...chartData.map(d => d.usage));
-  const yAxisDomain = [0, Math.ceil(maxUsage / 100) * 100];
+  const yAxisDomain = [0, Math.ceil(maxUsage / 100) * 100 || 100];
+
 
   return (
       <div className="h-[400px] w-full">
