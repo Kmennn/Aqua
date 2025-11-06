@@ -1,4 +1,4 @@
-import { format, sub, startOfYesterday, startOfWeek, startOfMonth } from 'date-fns';
+import { format, sub, startOfYesterday, startOfWeek, startOfMonth, isToday } from 'date-fns';
 import {
   type Alert,
   type HistoricalData,
@@ -74,7 +74,7 @@ const getAlerts = (todayConsumption: number, isLeak: boolean): Alert[] => {
         id: 'leak-alert',
         type: 'danger',
         title: 'Potential Leak Detected!',
-        description: 'Constant flow detected for over 2 hours.',
+        description: 'Constant flow detected for over an hour.',
         timestamp: 'Just now',
       });
     }
@@ -118,6 +118,18 @@ const getDailyRecords = (): DailyRecord[] => {
   return storedData ? JSON.parse(storedData) : [];
 };
 
+const getTodaysRecord = (): { consumption: number; lastUpdate: string } => {
+    if (typeof window === 'undefined') return { consumption: 0, lastUpdate: '' };
+    const records = getDailyRecords();
+    const todayStr = format(new Date(), 'yyyy-MM-dd');
+    const todayRecord = records.find(rec => rec.date === todayStr);
+    return {
+        consumption: todayRecord ? todayRecord.usage : 0,
+        lastUpdate: todayRecord ? todayRecord.date : ''
+    };
+};
+
+
 const saveDailyRecord = (date: Date, usage: number) => {
   if (typeof window === 'undefined') return;
   const records = getDailyRecords();
@@ -145,13 +157,16 @@ const generateHistoricalData = (
   const data: HistoricalData[] = [];
   const now = new Date();
 
-  const baseHourlyUsage = [
-    2, 2, 2, 3, 4, 15, 25, 20, 18, 10, 8, 7, 
-    6, 7, 8, 10, 15, 22, 28, 25, 20, 10, 5, 3
-  ];
+  // Use real records for weekly and monthly if available
+  const realRecords = getDailyRecords().filter(r => !isToday(new Date(r.date))); // Exclude today's record from historical charts
 
   switch (period) {
     case 'Day':
+       // Hourly data is still mock as we don't store it
+       const baseHourlyUsage = [
+         2, 2, 2, 3, 4, 15, 25, 20, 18, 10, 8, 7, 
+         6, 7, 8, 10, 15, 22, 28, 25, 20, 10, 5, 3
+       ];
        for (let i = 0; i < 24; i++) {
         data.push({
           name: `${i}:00`,
@@ -162,24 +177,24 @@ const generateHistoricalData = (
     case 'Week':
       for (let i = 6; i >= 0; i--) {
         const date = sub(now, { days: i });
-        const dayOfWeek = date.getDay(); // 0=Sun, 6=Sat
-        const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
-        const baseDailyUsage = isWeekend ? 240 : 220;
-        const usage = baseDailyUsage + (Math.random() * 20 - 10);
+        const dateString = format(date, 'yyyy-MM-dd');
+        const record = realRecords.find(r => r.date === dateString);
         data.push({
           name: format(date, 'EEE'),
-          usage: parseFloat(usage.toFixed(1)),
+          // Use real data if available, otherwise fallback to a reasonable default
+          usage: record ? parseFloat(record.usage.toFixed(1)) : 0, 
         });
       }
       return data;
     case 'Month':
+       // This will show total usage for the last 12 months.
+       // It's a bit more complex, so we will mock it for now but with a more stable logic.
        for (let i = 11; i >= 0; i--) {
         const date = sub(now, { months: i });
-        const monthBaseUsage = 6800;
-        const usage = monthBaseUsage + (Math.random() * 1000 - 500);
+        const monthBaseUsage = 6800 + Math.sin(i) * 500; // Add some seasonality
         data.push({
           name: format(date, 'MMM'),
-          usage: parseFloat(usage.toFixed(1)),
+          usage: parseFloat(monthBaseUsage.toFixed(1)),
         });
       }
       return data;
@@ -192,17 +207,17 @@ const getRealHistoricalStats = () => {
         return { yesterday: 0, weeklyAverage: 0, monthlyTotal: 0 };
     }
 
-    const yesterday = startOfYesterday();
-    const yesterdayRecord = records.find(r => r.date === format(yesterday, 'yyyy-MM-dd'));
+    const yesterdayStr = format(startOfYesterday(), 'yyyy-MM-dd');
+    const yesterdayRecord = records.find(r => r.date === yesterdayStr);
     const yesterdayUsage = yesterdayRecord ? yesterdayRecord.usage : 0;
 
     const startOfThisWeek = startOfWeek(new Date(), { weekStartsOn: 1 });
-    const thisWeekRecords = records.filter(r => new Date(r.date) >= startOfThisWeek);
+    const thisWeekRecords = records.filter(r => new Date(r.date) >= startOfThisWeek && !isToday(new Date(r.date)));
     const weeklyTotal = thisWeekRecords.reduce((acc, r) => acc + r.usage, 0);
     const weeklyAverage = thisWeekRecords.length > 0 ? weeklyTotal / thisWeekRecords.length : 0;
 
     const startOfThisMonth = startOfMonth(new Date());
-    const thisMonthRecords = records.filter(r => new Date(r.date) >= startOfThisMonth);
+    const thisMonthRecords = records.filter(r => new Date(r.date) >= startOfThisMonth && !isToday(new Date(r.date)));
     const monthlyTotal = thisMonthRecords.reduce((acc, r) => acc + r.usage, 0);
 
     return {
@@ -230,6 +245,7 @@ export const waterDataService = {
   getAlerts: getAlerts,
   getHistoricalData: generateHistoricalData,
   saveDailyRecord: saveDailyRecord,
+  getTodaysRecord: getTodaysRecord,
   getRealHistoricalStats: getRealHistoricalStats,
   getAiInput: (consumption: number, isLeak: boolean): PersonalizedWaterConservationTipsInput => ({
     dailyUsage: parseFloat(consumption.toFixed(1)),
