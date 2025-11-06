@@ -1,6 +1,6 @@
 
-import { format, sub, startOfYesterday, startOfWeek, startOfMonth, eachDayOfInterval, getMonth, getYear, endOfWeek } from 'date-fns';
-import { ref, get, child, Database } from 'firebase/database';
+import { format, sub, startOfYesterday, startOfWeek, startOfMonth, eachDayOfInterval, getMonth, getYear, endOfWeek, parseISO } from 'date-fns';
+import { ref, get, Database } from 'firebase/database';
 import {
   type Alert,
   type HistoricalData,
@@ -171,10 +171,18 @@ const getHistoricalData = async (
         
         let monthTotal = 0;
         for (const dateStr in allLogs) {
-            const logDate = new Date(dateStr);
-            if(getMonth(logDate) === targetMonth && getYear(logDate) === targetYear) {
-                const dayLog = allLogs[dateStr];
-                monthTotal += Object.values(dayLog).reduce((sum, val) => sum + val, 0);
+            try {
+                // Ensure the date string is valid before parsing
+                const logDate = parseISO(dateStr);
+                if(getMonth(logDate) === targetMonth && getYear(logDate) === targetYear) {
+                    const dayLog = allLogs[dateStr];
+                    if (dayLog && typeof dayLog === 'object') {
+                        monthTotal += Object.values(dayLog).reduce((sum, val) => sum + (typeof val === 'number' ? val : 0), 0);
+                    }
+                }
+            } catch (e) {
+                // Ignore invalid date keys
+                console.warn(`Invalid date key in FlowLogs: ${dateStr}`);
             }
         }
 
@@ -201,7 +209,7 @@ const getRealHistoricalStats = async (db: Database) => {
     const yesterdayUsage = yesterdayLog ? Object.values(yesterdayLog).reduce((sum, val) => sum + val, 0) : 0;
     
     // Weekly Average
-    const last7Days = eachDayOfInterval({ start: sub(new Date(), { days: 6 }), end: new Date() });
+    const last7Days = eachDayOfInterval({ start: sub(new Date(), { days: 7 }), end: sub(new Date(), {days: 1}) });
     let weeklyTotal = 0;
     let daysWithData = 0;
     for (const day of last7Days) {
@@ -218,10 +226,16 @@ const getRealHistoricalStats = async (db: Database) => {
     const startOfThisMonth = startOfMonth(new Date());
     let monthlyTotal = 0;
     for (const dateStr in allLogs) {
-        const logDate = new Date(dateStr);
-        if (logDate >= startOfThisMonth) {
-            const dayLog = allLogs[dateStr];
-            monthlyTotal += Object.values(dayLog).reduce((sum, val) => sum + val, 0);
+        try {
+            const logDate = parseISO(dateStr);
+            if (logDate >= startOfThisMonth) {
+                const dayLog = allLogs[dateStr];
+                if (dayLog && typeof dayLog === 'object') {
+                    monthlyTotal += Object.values(dayLog).reduce((sum, val) => sum + (typeof val === 'number' ? val : 0), 0);
+                }
+            }
+        } catch (e) {
+            console.warn(`Invalid date key in FlowLogs for monthly total: ${dateStr}`);
         }
     }
 
