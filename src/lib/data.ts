@@ -1,4 +1,5 @@
-import { format, sub, startOfYesterday, startOfWeek, startOfMonth, isToday } from 'date-fns';
+
+import { format, sub, startOfYesterday, startOfWeek, startOfMonth, isToday, endOfYesterday, eachDayOfInterval, getMonth, getYear } from 'date-fns';
 import {
   type Alert,
   type HistoricalData,
@@ -151,14 +152,14 @@ const saveDailyRecord = (date: Date, usage: number) => {
 
 
 // --- Historical Data Generation ---
-const generateHistoricalData = (
+const getHistoricalData = (
   period: 'Day' | 'Week' | 'Month'
 ): HistoricalData[] => {
   const data: HistoricalData[] = [];
   const now = new Date();
-
+  
   // Use real records for weekly and monthly if available
-  const realRecords = getDailyRecords().filter(r => !isToday(new Date(r.date))); // Exclude today's record from historical charts
+  const realRecords = getDailyRecords();
 
   switch (period) {
     case 'Day':
@@ -175,26 +176,34 @@ const generateHistoricalData = (
       }
       return data;
     case 'Week':
-      for (let i = 6; i >= 0; i--) {
-        const date = sub(now, { days: i });
-        const dateString = format(date, 'yyyy-MM-dd');
+      const daysOfWeek = eachDayOfInterval({
+        start: startOfWeek(now, { weekStartsOn: 1 }),
+        end: now,
+      });
+
+      for (const day of daysOfWeek) {
+        const dateString = format(day, 'yyyy-MM-dd');
         const record = realRecords.find(r => r.date === dateString);
         data.push({
-          name: format(date, 'EEE'),
-          // Use real data if available, otherwise fallback to a reasonable default
+          name: format(day, 'EEE'),
+          // Use real data if available, otherwise 0
           usage: record ? parseFloat(record.usage.toFixed(1)) : 0, 
         });
       }
       return data;
     case 'Month':
        // This will show total usage for the last 12 months.
-       // It's a bit more complex, so we will mock it for now but with a more stable logic.
        for (let i = 11; i >= 0; i--) {
         const date = sub(now, { months: i });
-        const monthBaseUsage = 6800 + Math.sin(i) * 500; // Add some seasonality
+        const monthRecords = realRecords.filter(r => {
+            const recordDate = new Date(r.date);
+            return getMonth(recordDate) === getMonth(date) && getYear(recordDate) === getYear(date);
+        });
+        const monthTotal = monthRecords.reduce((acc, r) => acc + r.usage, 0);
+
         data.push({
           name: format(date, 'MMM'),
-          usage: parseFloat(monthBaseUsage.toFixed(1)),
+          usage: parseFloat(monthTotal.toFixed(1)),
         });
       }
       return data;
@@ -212,13 +221,21 @@ const getRealHistoricalStats = () => {
     const yesterdayUsage = yesterdayRecord ? yesterdayRecord.usage : 0;
 
     const startOfThisWeek = startOfWeek(new Date(), { weekStartsOn: 1 });
-    const thisWeekRecords = records.filter(r => new Date(r.date) >= startOfThisWeek && !isToday(new Date(r.date)));
-    const weeklyTotal = thisWeekRecords.reduce((acc, r) => acc + r.usage, 0);
-    const weeklyAverage = thisWeekRecords.length > 0 ? weeklyTotal / thisWeekRecords.length : 0;
+    const lastDayOfLastWeek = endOfYesterday(); // up to yesterday
+    const weekRecords = records.filter(r => {
+        const recordDate = new Date(r.date);
+        return recordDate >= startOfThisWeek && recordDate <= lastDayOfLastWeek;
+    });
+
+    const weeklyTotal = weekRecords.reduce((acc, r) => acc + r.usage, 0);
+    const weeklyAverage = weekRecords.length > 0 ? weeklyTotal / weekRecords.length : 0;
 
     const startOfThisMonth = startOfMonth(new Date());
-    const thisMonthRecords = records.filter(r => new Date(r.date) >= startOfThisMonth && !isToday(new Date(r.date)));
-    const monthlyTotal = thisMonthRecords.reduce((acc, r) => acc + r.usage, 0);
+    const monthRecords = records.filter(r => {
+        const recordDate = new Date(r.date);
+        return recordDate >= startOfThisMonth && recordDate <= lastDayOfLastWeek;
+    });
+    const monthlyTotal = monthRecords.reduce((acc, r) => acc + r.usage, 0);
 
     return {
         yesterday: yesterdayUsage,
@@ -243,7 +260,7 @@ export const waterDataService = {
     emit('settingsUpdated');
   },
   getAlerts: getAlerts,
-  getHistoricalData: generateHistoricalData,
+  getHistoricalData: getHistoricalData,
   saveDailyRecord: saveDailyRecord,
   getTodaysRecord: getTodaysRecord,
   getRealHistoricalStats: getRealHistoricalStats,

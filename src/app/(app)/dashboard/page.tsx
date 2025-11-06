@@ -83,14 +83,15 @@ export default function DashboardPage() {
     );
     
     // Recalculate historical stats whenever totalLiters changes to keep cards updated
-    // This is less critical now but good for consistency
-    setUsageStats(waterDataService.getRealHistoricalStats());
+    if (totalLiters > 0) {
+        setUsageStats(waterDataService.getRealHistoricalStats());
+    }
 
 
     return () => {
       unsubscribeFlowRate();
     };
-  }, [database, flowRate]); // Depend on flowRate to re-evaluate stats when flow changes.
+  }, [database, flowRate, totalLiters]); // Depend on flowRate and totalLiters to re-evaluate stats when flow changes.
 
   const isLeakDetected = flowRate > 2.0;
 
