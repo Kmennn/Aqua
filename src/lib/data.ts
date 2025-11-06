@@ -1,5 +1,5 @@
 
-import { format, sub, startOfYesterday, startOfWeek, startOfMonth, eachDayOfInterval, getMonth, getYear, endOfWeek, parseISO } from 'date-fns';
+import { format, sub, startOfYesterday, startOfWeek, startOfMonth, eachDayOfInterval, getMonth, getYear, endOfWeek, parseISO, isValid, eachMonthOfInterval, endOfMonth } from 'date-fns';
 import { ref, get, Database } from 'firebase/database';
 import {
   type Alert,
@@ -124,6 +124,7 @@ const getHistoricalData = async (
   const flowLogsRef = ref(db, 'FlowLogs');
   const snapshot = await get(flowLogsRef);
   if (!snapshot.exists()) {
+    console.log("No 'FlowLogs' data found in database.");
     return [];
   }
   const allLogs: DailyLog = snapshot.val();
@@ -134,7 +135,10 @@ const getHistoricalData = async (
     case 'Day':
       const todayStr = format(now, 'yyyy-MM-dd');
       const todayLog = allLogs[todayStr];
-      if (!todayLog) return [];
+      if (!todayLog) {
+        console.log(`No data for today (${todayStr})`);
+        return [];
+      }
       
       for (let i = 0; i < 24; i++) {
         const hour = i.toString().padStart(2, '0');
@@ -164,34 +168,30 @@ const getHistoricalData = async (
       return data;
 
     case 'Month':
-       for (let i = 11; i >= 0; i--) {
-        const date = sub(now, { months: i });
-        const targetMonth = getMonth(date);
-        const targetYear = getYear(date);
-        
-        let monthTotal = 0;
-        for (const dateStr in allLogs) {
-            try {
-                // Ensure the date string is valid before parsing
-                const logDate = parseISO(dateStr);
-                if(getMonth(logDate) === targetMonth && getYear(logDate) === targetYear) {
-                    const dayLog = allLogs[dateStr];
-                    if (dayLog && typeof dayLog === 'object') {
-                        monthTotal += Object.values(dayLog).reduce((sum, val) => sum + (typeof val === 'number' ? val : 0), 0);
-                    }
-                }
-            } catch (e) {
-                // Ignore invalid date keys
-                console.warn(`Invalid date key in FlowLogs: ${dateStr}`);
-            }
-        }
+      const months = eachMonthOfInterval({
+        start: sub(now, { months: 11 }),
+        end: now,
+      });
 
-        data.push({
-          name: format(date, 'MMM'),
+      return months.map(monthStart => {
+        const month = getMonth(monthStart);
+        const year = getYear(monthStart);
+        let monthTotal = 0;
+
+        for (const dateStr in allLogs) {
+          const logDate = parseISO(dateStr);
+          if (isValid(logDate) && getYear(logDate) === year && getMonth(logDate) === month) {
+            const dayLog = allLogs[dateStr];
+            if (dayLog && typeof dayLog === 'object') {
+              monthTotal += Object.values(dayLog).reduce((sum, val) => sum + (typeof val === 'number' ? val : 0), 0);
+            }
+          }
+        }
+        return {
+          name: format(monthStart, 'MMM'),
           usage: parseFloat(monthTotal.toFixed(1)),
-        });
-      }
-      return data;
+        };
+      });
   }
 };
 
@@ -224,18 +224,15 @@ const getRealHistoricalStats = async (db: Database) => {
 
     // Monthly Total
     const startOfThisMonth = startOfMonth(new Date());
+    const endOfThisMonth = endOfMonth(new Date());
     let monthlyTotal = 0;
     for (const dateStr in allLogs) {
-        try {
-            const logDate = parseISO(dateStr);
-            if (logDate >= startOfThisMonth) {
-                const dayLog = allLogs[dateStr];
-                if (dayLog && typeof dayLog === 'object') {
-                    monthlyTotal += Object.values(dayLog).reduce((sum, val) => sum + (typeof val === 'number' ? val : 0), 0);
-                }
+        const logDate = parseISO(dateStr);
+        if (isValid(logDate) && logDate >= startOfThisMonth && logDate <= endOfThisMonth) {
+            const dayLog = allLogs[dateStr];
+            if (dayLog && typeof dayLog === 'object') {
+                monthlyTotal += Object.values(dayLog).reduce((sum, val) => sum + (typeof val === 'number' ? val : 0), 0);
             }
-        } catch (e) {
-            console.warn(`Invalid date key in FlowLogs for monthly total: ${dateStr}`);
         }
     }
 
