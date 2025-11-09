@@ -214,26 +214,24 @@ const getRealHistoricalStats = async (db: Database) => {
     
     // Weekly Average
     let weeklyTotal = 0;
-    let daysWithData = 0;
+    let daysWithDataInWeek = 0;
     for (let i = 1; i <= 7; i++) {
         const day = sub(new Date(), { days: i });
         const dateString = format(day, 'yyyy-MM-dd');
         const dayLog = allLogs[dateString];
         if (dayLog && typeof dayLog.TotalVolume === 'number') {
             weeklyTotal += dayLog.TotalVolume;
-            daysWithData++;
+            daysWithDataInWeek++;
         }
     }
-    const weeklyAverage = daysWithData > 0 ? weeklyTotal / daysWithData : 0;
+    const weeklyAverage = daysWithDataInWeek > 0 ? weeklyTotal / daysWithDataInWeek : 0;
 
 
     // Monthly Total
-    const startOfThisMonth = startOfMonth(new Date());
-    const endOfThisMonth = endOfMonth(new Date());
+    const currentMonthPrefix = format(new Date(), 'yyyy-MM');
     let monthlyTotal = 0;
     for (const dateStr in allLogs) {
-        const logDate = parseISO(dateStr);
-        if (isValid(logDate) && logDate >= startOfThisMonth && logDate <= endOfThisMonth) {
+        if (dateStr.startsWith(currentMonthPrefix)) {
             const dayLog = allLogs[dateStr];
             if (dayLog && typeof dayLog.TotalVolume === 'number') {
                 monthlyTotal += dayLog.TotalVolume;
