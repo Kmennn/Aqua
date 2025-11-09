@@ -114,7 +114,9 @@ const getAlerts = (todayConsumption: number, isLeak: boolean): Alert[] => {
 
 // --- Historical Data Generation from Firebase ---
 type FlowLog = { [hour: string]: number }; // e.g. { "00": 10.5, "01": 12.3, ... }
-type DailyLog = { [date: string]: FlowLog }; // e.g. { "2024-07-28": { ... } }
+type DailyLog = { 
+  [date: string]: { TotalVolume?: number } & FlowLog 
+}; // e.g. { "2024-07-28": { "TotalVolume": 150, "00": 10, ... } }
 
 
 const getHistoricalData = async (
@@ -142,9 +144,11 @@ const getHistoricalData = async (
       
       for (let i = 0; i < 24; i++) {
         const hour = i.toString().padStart(2, '0');
+        const usage = todayLog[hour];
+        // Ensure usage is a number, default to 0 if not
         data.push({
           name: `${hour}:00`,
-          usage: todayLog[hour] || 0,
+          usage: typeof usage === 'number' ? usage : 0,
         });
       }
       return data;
@@ -159,7 +163,7 @@ const getHistoricalData = async (
       for (const day of daysOfWeek) {
         const dateString = format(day, 'yyyy-MM-dd');
         const dayLog = allLogs[dateString];
-        const dailyTotal = dayLog ? Object.values(dayLog).reduce((sum, val) => sum + val, 0) : 0;
+        const dailyTotal = dayLog && typeof dayLog.TotalVolume === 'number' ? dayLog.TotalVolume : 0;
         data.push({
           name: format(day, 'EEE'),
           usage: parseFloat(dailyTotal.toFixed(1)), 
@@ -182,8 +186,8 @@ const getHistoricalData = async (
           const logDate = parseISO(dateStr);
           if (isValid(logDate) && getYear(logDate) === year && getMonth(logDate) === month) {
             const dayLog = allLogs[dateStr];
-            if (dayLog && typeof dayLog === 'object') {
-              monthTotal += Object.values(dayLog).reduce((sum, val) => sum + (typeof val === 'number' ? val : 0), 0);
+            if (dayLog && typeof dayLog.TotalVolume === 'number') {
+              monthTotal += dayLog.TotalVolume;
             }
           }
         }
@@ -206,21 +210,22 @@ const getRealHistoricalStats = async (db: Database) => {
     // Yesterday's usage
     const yesterdayStr = format(startOfYesterday(), 'yyyy-MM-dd');
     const yesterdayLog = allLogs[yesterdayStr];
-    const yesterdayUsage = yesterdayLog ? Object.values(yesterdayLog).reduce((sum, val) => sum + val, 0) : 0;
+    const yesterdayUsage = (yesterdayLog && typeof yesterdayLog.TotalVolume === 'number') ? yesterdayLog.TotalVolume : 0;
     
     // Weekly Average
-    const last7Days = eachDayOfInterval({ start: sub(new Date(), { days: 7 }), end: sub(new Date(), {days: 1}) });
     let weeklyTotal = 0;
     let daysWithData = 0;
-    for (const day of last7Days) {
+    for (let i = 1; i <= 7; i++) {
+        const day = sub(new Date(), { days: i });
         const dateString = format(day, 'yyyy-MM-dd');
         const dayLog = allLogs[dateString];
-        if (dayLog) {
-            weeklyTotal += Object.values(dayLog).reduce((sum, val) => sum + val, 0);
+        if (dayLog && typeof dayLog.TotalVolume === 'number') {
+            weeklyTotal += dayLog.TotalVolume;
             daysWithData++;
         }
     }
     const weeklyAverage = daysWithData > 0 ? weeklyTotal / daysWithData : 0;
+
 
     // Monthly Total
     const startOfThisMonth = startOfMonth(new Date());
@@ -230,8 +235,8 @@ const getRealHistoricalStats = async (db: Database) => {
         const logDate = parseISO(dateStr);
         if (isValid(logDate) && logDate >= startOfThisMonth && logDate <= endOfThisMonth) {
             const dayLog = allLogs[dateStr];
-            if (dayLog && typeof dayLog === 'object') {
-                monthlyTotal += Object.values(dayLog).reduce((sum, val) => sum + (typeof val === 'number' ? val : 0), 0);
+            if (dayLog && typeof dayLog.TotalVolume === 'number') {
+                monthlyTotal += dayLog.TotalVolume;
             }
         }
     }
