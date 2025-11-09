@@ -56,6 +56,7 @@ export const getHistoricalWaterData = ai.defineFlow(
     }
 
     const allLogs: Record<string, any> = snapshot.val();
+    console.log("Retrieved FlowLogs data from Firebase:", JSON.stringify(allLogs, null, 2));
     const now = new Date();
 
     switch (period) {
