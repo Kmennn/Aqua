@@ -1,4 +1,5 @@
 
+
 import { format, sub, startOfYesterday, startOfWeek, startOfMonth, eachDayOfInterval, getMonth, getYear, endOfWeek, parseISO, isValid, eachMonthOfInterval, endOfMonth, subDays } from 'date-fns';
 import { ref, get, Database } from 'firebase/database';
 import {
@@ -135,22 +136,6 @@ const getHistoricalData = async (
 
   switch (period) {
     case 'Day':
-      const debugPath = 'FlowLogs/2025-11-09';
-      const debugRef = ref(db, debugPath);
-      const debugSnapshot = await get(debugRef);
-      if (debugSnapshot.exists() && debugSnapshot.val() !== null) {
-          console.log(`Data for ${debugPath}:`, debugSnapshot.val());
-      } else {
-          console.log(`No data found at ${debugPath}. Fetching fallback.`);
-          const fallbackRef = ref(db, 'FlowSensor/TotalVolume');
-          const fallbackSnapshot = await get(fallbackRef);
-          if(fallbackSnapshot.exists()){
-            console.log('Fallback data at FlowSensor/TotalVolume:', fallbackSnapshot.val());
-          } else {
-            console.log('Fallback path FlowSensor/TotalVolume also empty.');
-          }
-      }
-
       const todayStr = format(now, 'yyyy-MM-dd');
       const todayLog = allLogs[todayStr];
 
@@ -159,8 +144,6 @@ const getHistoricalData = async (
         return [];
       }
       
-      console.log("Verifying chart data source for today:", todayLog);
-
       for (let i = 0; i < 24; i++) {
         const hour = i.toString().padStart(2, '0');
         const hourData = todayLog[hour];
