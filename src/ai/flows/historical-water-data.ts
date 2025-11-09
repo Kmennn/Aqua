@@ -11,7 +11,7 @@ import { z } from 'genkit';
 import { initializeApp } from 'firebase/app';
 import { getDatabase, ref, get } from 'firebase/database';
 import { firebaseConfig } from '@/firebase/config';
-import { format, subDays, startOfWeek, eachDayOfInterval, endOfWeek, parse, isValid, subMonths, getYear, getMonth } from 'date-fns';
+import { format, subDays, startOfWeek, eachDayOfInterval, endOfWeek, parse, isValid, subMonths, getMonth } from 'date-fns';
 
 // Initialize Firebase for the flow
 const firebaseApp = initializeApp(firebaseConfig, 'historical-data-flow');
@@ -56,6 +56,7 @@ export const getHistoricalWaterData = ai.defineFlow(
     }
 
     const allLogs: Record<string, any> = snapshot.val();
+    console.log(`Flow 'getHistoricalWaterData': Fetched ${Object.keys(allLogs).length} records from FlowLogs.`);
     const now = new Date();
 
     switch (period) {
@@ -121,6 +122,7 @@ export const getWaterUsageStats = ai.defineFlow(
 function getDailyData(allLogs: Record<string, any>, now: Date): HistoricalData[] {
   const todayStr = format(now, 'yyyy-MM-dd');
   const todayLog = allLogs[todayStr];
+  console.log(`Daily data for ${todayStr}:`, todayLog);
   if (!todayLog) return [];
 
   const data: HistoricalData[] = [];
