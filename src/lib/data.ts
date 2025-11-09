@@ -1,6 +1,6 @@
 
 
-import { format, sub, startOfYesterday, startOfWeek, startOfMonth, eachDayOfInterval, getMonth, getYear, endOfWeek, parseISO, isValid, eachMonthOfInterval, endOfMonth, subDays } from 'date-fns';
+import { format, sub, startOfWeek, eachDayOfInterval, getMonth, getYear, endOfWeek, parseISO, isValid, eachMonthOfInterval, endOfMonth, subDays } from 'date-fns';
 import { ref, get, Database } from 'firebase/database';
 import {
   type Alert,
@@ -135,70 +135,70 @@ const getHistoricalData = async (
   const now = new Date();
 
   switch (period) {
-    case 'Day':
+    case 'Day': {
       const todayStr = format(now, 'yyyy-MM-dd');
       const todayLog = allLogs[todayStr];
-
       if (!todayLog) {
-        console.log(`No data for today (${todayStr})`);
         return [];
       }
-      
       for (let i = 0; i < 24; i++) {
         const hour = i.toString().padStart(2, '0');
         const hourData = todayLog[hour];
         const usage = (hourData && typeof hourData.TotalVolume === 'number') ? hourData.TotalVolume : 0;
-        
         data.push({
           name: `${hour}:00`,
           usage: parseFloat(usage.toFixed(1)),
         });
       }
       return data;
+    }
       
-    case 'Week':
+    case 'Week': {
       const startOfCurrentWeek = startOfWeek(now, { weekStartsOn: 1 });
       const daysOfWeek = eachDayOfInterval({
         start: startOfCurrentWeek,
         end: endOfWeek(now, { weekStartsOn: 1 }),
       });
 
-      for (const day of daysOfWeek) {
+      return daysOfWeek.map(day => {
         const dateString = format(day, 'yyyy-MM-dd');
         const dayLog = allLogs[dateString];
-        const dailyTotal = dayLog && typeof dayLog.TotalVolume === 'number' ? dayLog.TotalVolume : 0;
-        data.push({
+        const dailyTotal = (dayLog && typeof dayLog.TotalVolume === 'number') ? dayLog.TotalVolume : 0;
+        return {
           name: format(day, 'EEE'),
-          usage: parseFloat(dailyTotal.toFixed(1)), 
-        });
-      }
-      return data;
+          usage: parseFloat(dailyTotal.toFixed(1)),
+        };
+      });
+    }
 
-    case 'Month':
+    case 'Month': {
+      const monthlyTotals: { [key: string]: number } = {};
+
+      for (const dateStr in allLogs) {
+        const logDate = parseISO(dateStr);
+        if (isValid(logDate)) {
+          const monthKey = format(logDate, 'yyyy-MM');
+          const dayLog = allLogs[dateStr];
+          const dailyTotal = (dayLog && typeof dayLog.TotalVolume === 'number') ? dayLog.TotalVolume : 0;
+          if (dailyTotal > 0) {
+            monthlyTotals[monthKey] = (monthlyTotals[monthKey] || 0) + dailyTotal;
+          }
+        }
+      }
+
       const months = eachMonthOfInterval({
         start: sub(now, { months: 11 }),
         end: now,
       });
 
       return months.map(monthStart => {
-        const month = getMonth(monthStart);
-        const year = getYear(monthStart);
-        let monthTotal = 0;
-
-        for (const dateStr in allLogs) {
-          const logDate = parseISO(dateStr);
-          if (isValid(logDate) && getYear(logDate) === year && getMonth(logDate) === month) {
-            const dayLog = allLogs[dateStr];
-            if (dayLog && typeof dayLog.TotalVolume === 'number') {
-              monthTotal += dayLog.TotalVolume;
-            }
-          }
-        }
+        const monthKey = format(monthStart, 'yyyy-MM');
         return {
           name: format(monthStart, 'MMM'),
-          usage: parseFloat(monthTotal.toFixed(1)),
+          usage: parseFloat((monthlyTotals[monthKey] || 0).toFixed(1)),
         };
       });
+    }
   }
 };
 
@@ -209,9 +209,10 @@ const getRealHistoricalStats = async (db: Database) => {
        return { yesterday: 0, weeklyAverage: 0, monthlyTotal: 0 };
     }
     const allLogs: DailyLog = snapshot.val();
+    const now = new Date();
     
     // Yesterday's usage
-    const yesterdayStr = format(subDays(new Date(), 1), 'yyyy-MM-dd');
+    const yesterdayStr = format(subDays(now, 1), 'yyyy-MM-dd');
     const yesterdayLog = allLogs[yesterdayStr];
     const yesterdayUsage = (yesterdayLog && typeof yesterdayLog.TotalVolume === 'number') ? yesterdayLog.TotalVolume : 0;
     
@@ -219,7 +220,7 @@ const getRealHistoricalStats = async (db: Database) => {
     let weeklyTotal = 0;
     let daysWithDataInWeek = 0;
     for (let i = 1; i <= 7; i++) {
-        const day = subDays(new Date(), i);
+        const day = subDays(now, i);
         const dateString = format(day, 'yyyy-MM-dd');
         const dayLog = allLogs[dateString];
         if (dayLog && typeof dayLog.TotalVolume === 'number') {
@@ -230,7 +231,7 @@ const getRealHistoricalStats = async (db: Database) => {
     const weeklyAverage = daysWithDataInWeek > 0 ? weeklyTotal / daysWithDataInWeek : 0;
 
     // Monthly Total
-    const currentMonthPrefix = format(new Date(), 'yyyy-MM');
+    const currentMonthPrefix = format(now, 'yyyy-MM');
     let monthlyTotal = 0;
     for (const dateStr in allLogs) {
         if (dateStr.startsWith(currentMonthPrefix)) {
