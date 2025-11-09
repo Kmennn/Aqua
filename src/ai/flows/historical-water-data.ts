@@ -5,6 +5,7 @@
  *
  * - getHistoricalWaterData - A flow that fetches and processes historical water data.
  * - getWaterUsageStats - A flow that calculates key statistics.
+ * - getUsageAnalysis - A flow that analyzes peak usage and weekly comparison data.
  */
 
 import { ai } from '@/ai/genkit';
@@ -12,7 +13,7 @@ import { z } from 'zod';
 import { initializeApp } from 'firebase/app';
 import { getDatabase, ref, get } from 'firebase/database';
 import { firebaseConfig } from '@/firebase/config';
-import { format, subDays, eachDayOfInterval, getMonth, getYear } from 'date-fns';
+import { format, subDays, eachDayOfInterval, getYear, startOfDay, endOfDay, isWithinInterval } from 'date-fns';
 
 // Initialize Firebase for the flow
 const firebaseApp = initializeApp(firebaseConfig, 'historical-data-flow');
@@ -38,6 +39,19 @@ const WaterUsageStatsSchema = z.object({
     monthlyTotal: z.number(),
 });
 export type WaterUsageStats = z.infer<typeof WaterUsageStatsSchema>;
+
+const PeakUsageSchema = z.object({
+  time: z.string(),
+  usage: z.number(),
+});
+
+const UsageAnalysisSchema = z.object({
+    morningPeak: PeakUsageSchema.nullable(),
+    eveningPeak: PeakUsageSchema.nullable(),
+    currentWeekTotal: z.number(),
+    previousWeekTotal: z.number(),
+});
+export type UsageAnalysis = z.infer<typeof UsageAnalysisSchema>;
 
 
 // --- Main Exported Functions ---
@@ -119,7 +133,42 @@ export const getWaterUsageStats = ai.defineFlow(
             monthlyTotal: parseFloat(monthlyTotal.toFixed(1)),
         };
     }
-)
+);
+
+export const getUsageAnalysis = ai.defineFlow(
+    {
+        name: 'getUsageAnalysis',
+        outputSchema: UsageAnalysisSchema
+    },
+    async () => {
+        const flowLogsRef = ref(db, 'FlowLogs');
+        const snapshot = await get(flowLogsRef);
+        if (!snapshot.exists()) {
+            return { morningPeak: null, eveningPeak: null, currentWeekTotal: 0, previousWeekTotal: 0 };
+        }
+
+        const allLogs: Record<string, any> = snapshot.val();
+        const now = new Date();
+
+        // Peak Usage
+        const todayStr = format(now, 'yyyy-MM-dd');
+        const hourlyUsage = getHourlyUsageForDay(allLogs[todayStr]);
+        
+        const morningPeak = findPeak(hourlyUsage, 6, 12);
+        const eveningPeak = findPeak(hourlyUsage, 17, 21);
+
+        // Comparison
+        const currentWeekTotal = getWeekTotal(allLogs, now, 0);
+        const previousWeekTotal = getWeekTotal(allLogs, now, 7);
+
+        return {
+            morningPeak,
+            eveningPeak,
+            currentWeekTotal: parseFloat(currentWeekTotal.toFixed(1)),
+            previousWeekTotal: parseFloat(previousWeekTotal.toFixed(1)),
+        };
+    }
+);
 
 
 // --- Helper Functions ---
@@ -137,6 +186,14 @@ function getDailyData(allLogs: Record<string, any>, now: Date): HistoricalData[]
   const sortedTimes = Object.keys(todayLog).filter(t => timeRegex.test(t)).sort();
   
   let lastVolume = 0;
+  // Find the first valid reading to establish a baseline
+  for (const timeKey of sortedTimes) {
+      if (todayLog[timeKey] && typeof todayLog[timeKey].TotalVolume === 'number') {
+          lastVolume = todayLog[timeKey].TotalVolume;
+          break;
+      }
+  }
+
 
   for (const timeKey of sortedTimes) {
       const reading = todayLog[timeKey];
@@ -147,14 +204,16 @@ function getDailyData(allLogs: Record<string, any>, now: Date): HistoricalData[]
         console.log(`Time: ${timeKey} | Previous Volume: ${lastVolume.toFixed(2)}L | Current Volume: ${currentVolume.toFixed(2)}L | Difference: ${usage.toFixed(2)}L`);
         
         // Ignore resets or invalid readings
-        if (usage <= 0) { 
+        if (usage < 0) { 
             usage = 0; 
         }
 
-        data.push({
-            name: timeKey.substring(0, 5).replace('-', ':'),
-            usage: parseFloat(usage.toFixed(2)),
-        });
+        if (usage > 0) {
+          data.push({
+              name: timeKey.substring(0, 5).replace('-', ':'),
+              usage: parseFloat(usage.toFixed(2)),
+          });
+        }
 
         lastVolume = currentVolume;
       }
@@ -170,27 +229,33 @@ function calculateTotalDayUsage(dayLog: Record<string, any>): number {
     const timeRegex = /^\d{2}-\d{2}-\d{2}$/;
     const sortedTimes = Object.keys(dayLog).filter(t => timeRegex.test(t)).sort();
 
-    if (sortedTimes.length === 0) {
+    if (sortedTimes.length < 2) {
         return 0;
     }
 
-    let totalUsage = 0;
+    let firstVolume = 0;
     let lastVolume = 0;
 
-    for (const timeKey of sortedTimes) {
-        const reading = dayLog[timeKey];
-        if (reading && typeof reading.TotalVolume === 'number') {
-            const currentVolume = reading.TotalVolume;
-            const usage = currentVolume - lastVolume;
-
-            if (usage > 0) {
-                totalUsage += usage;
-            }
-            
-            lastVolume = currentVolume;
+    // Find the first valid TotalVolume
+    for(const time of sortedTimes) {
+        if(dayLog[time] && typeof dayLog[time].TotalVolume === 'number') {
+            firstVolume = dayLog[time].TotalVolume;
+            break;
         }
     }
-    return totalUsage;
+    
+    // Find the last valid TotalVolume
+    for(let i = sortedTimes.length - 1; i >= 0; i--) {
+        const time = sortedTimes[i];
+         if(dayLog[time] && typeof dayLog[time].TotalVolume === 'number') {
+            lastVolume = dayLog[time].TotalVolume;
+            break;
+        }
+    }
+    
+    const totalUsage = lastVolume - firstVolume;
+
+    return totalUsage > 0 ? totalUsage : 0;
 }
 
 
@@ -235,3 +300,88 @@ function getMonthlyData(allLogs: Record<string, any>, now: Date): HistoricalData
     usage: parseFloat(monthlyTotals[index].toFixed(1)),
   }));
 }
+
+function getHourlyUsageForDay(dayLog: Record<string, any>): Record<number, number> {
+    const hourlyTotals: Record<number, number> = {};
+    for (let i=0; i<24; i++) hourlyTotals[i] = 0;
+
+    if (!dayLog || typeof dayLog !== 'object') {
+        return hourlyTotals;
+    }
+    const timeRegex = /^\d{2}-\d{2}-\d{2}$/;
+    const sortedTimes = Object.keys(dayLog).filter(t => timeRegex.test(t)).sort();
+
+    let lastVolume = 0;
+    // Establish a baseline from the first valid reading
+    for (const timeKey of sortedTimes) {
+      if (dayLog[timeKey] && typeof dayLog[timeKey].TotalVolume === 'number') {
+        lastVolume = dayLog[timeKey].TotalVolume;
+        break;
+      }
+    }
+
+    for (const timeKey of sortedTimes) {
+        const reading = dayLog[timeKey];
+        if (reading && typeof reading.TotalVolume === 'number') {
+            const currentVolume = reading.TotalVolume;
+            let usage = currentVolume - lastVolume;
+            if (usage < 0) usage = 0;
+            
+            if (usage > 0) {
+              const hour = parseInt(timeKey.substring(0, 2), 10);
+              hourlyTotals[hour] += usage;
+            }
+
+            lastVolume = currentVolume;
+        }
+    }
+    return hourlyTotals;
+}
+
+function findPeak(hourlyUsage: Record<number, number>, startHour: number, endHour: number): { time: string; usage: number } | null {
+    let peakUsage = -1;
+    let peakHour = -1;
+
+    for (let hour = startHour; hour < endHour; hour++) {
+        const usage = hourlyUsage[hour] || 0;
+        if (usage > peakUsage) {
+            peakUsage = usage;
+            peakHour = hour;
+        }
+    }
+
+    if (peakHour === -1 || peakUsage === 0) return null;
+
+    const nextHour = peakHour + 1;
+    const timeFormat = (h: number) => h < 12 ? `${h} AM` : h === 12 ? '12 PM' : `${h-12} PM`;
+    
+    return {
+        time: `${timeFormat(peakHour)} - ${timeFormat(nextHour)}`,
+        usage: parseFloat(peakUsage.toFixed(1))
+    };
+}
+
+function getWeekTotal(allLogs: Record<string, any>, endDate: Date, offsetDays: number): number {
+    const startDate = subDays(endDate, 6 + offsetDays);
+    const targetEndDate = subDays(endDate, offsetDays);
+    
+    const interval = {
+        start: startOfDay(startDate),
+        end: endOfDay(targetEndDate)
+    };
+
+    let total = 0;
+    const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
+    for (const dateStr in allLogs) {
+        if(dateRegex.test(dateStr)) {
+            const [year, month, day] = dateStr.split('-').map(Number);
+            const entryDate = new Date(year, month - 1, day);
+            if (isWithinInterval(entryDate, interval)) {
+                total += calculateTotalDayUsage(allLogs[dateStr]);
+            }
+        }
+    }
+    return total;
+}
+
+    

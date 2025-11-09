@@ -1,3 +1,4 @@
+
 'use server';
 
 import {
@@ -7,9 +8,11 @@ import {
 import {
   getHistoricalWaterData,
   getWaterUsageStats,
+  getUsageAnalysis,
   type HistoricalData,
   type Period,
   type WaterUsageStats,
+  type UsageAnalysis,
 } from '@/ai/flows/historical-water-data';
 import { waterDataService } from '@/lib/data';
 
@@ -72,3 +75,20 @@ export async function getWaterUsageStatsAction(): Promise<WaterUsageStats> {
     };
   }
 }
+
+export async function getUsageAnalysisAction(): Promise<UsageAnalysis> {
+    try {
+        const analysis = await getUsageAnalysis();
+        return analysis;
+    } catch (error) {
+        console.error('Error fetching usage analysis data', error);
+        return {
+            morningPeak: null,
+            eveningPeak: null,
+            currentWeekTotal: 0,
+            previousWeekTotal: 0,
+        };
+    }
+}
+
+    
