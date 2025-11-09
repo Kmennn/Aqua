@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -26,34 +26,37 @@ export default function AnalyticsPage() {
     change: 0,
   });
 
-  useEffect(() => {
-    const fetchData = async () => {
-      setLoading(true);
-      const data = await getHistoricalDataAction(period);
-      setHistoricalData(data);
-      setLoading(false);
+  const fetchData = useCallback(async () => {
+    setLoading(true);
+    const data = await getHistoricalDataAction(period);
+    setHistoricalData(data);
+    setLoading(false);
 
-      if (period === 'Week' && data.length > 0) {
-        const weeklyData = data.slice(-7); // Look at the last 7 days
-        const currentWeekUsage = weeklyData.reduce((acc, day) => acc + day.usage, 0);
+    if (period === 'Week' && data.length > 0) {
+      const weeklyData = data.slice(-7); // Look at the last 7 days
+      const currentWeekUsage = weeklyData.reduce((acc, day) => acc + day.usage, 0);
 
-        // For simplicity, we'll compare to a static previous week.
-        // A real implementation would fetch the previous week's data.
-        const previousWeekUsage = 1863;
-        const change = previousWeekUsage > 0
-            ? ((currentWeekUsage - previousWeekUsage) / previousWeekUsage) * 100
-            : 0;
+      // For simplicity, we'll compare to a static previous week.
+      // A real implementation would fetch the previous week's data.
+      const previousWeekUsage = 1863;
+      const change = previousWeekUsage > 0
+          ? ((currentWeekUsage - previousWeekUsage) / previousWeekUsage) * 100
+          : 0;
 
-        setComparison({
-          current: Math.round(currentWeekUsage),
-          previous: previousWeekUsage,
-          change: parseFloat(change.toFixed(1)),
-        });
-      }
-    };
-
-    fetchData();
+      setComparison({
+        current: Math.round(currentWeekUsage),
+        previous: previousWeekUsage,
+        change: parseFloat(change.toFixed(1)),
+      });
+    }
   }, [period]);
+
+  useEffect(() => {
+    fetchData(); // Fetch data initially
+    const intervalId = setInterval(fetchData, 30000); // And then every 30 seconds
+
+    return () => clearInterval(intervalId); // Cleanup interval on component unmount or when period changes
+  }, [fetchData]);
 
   return (
     <div className="space-y-8">
