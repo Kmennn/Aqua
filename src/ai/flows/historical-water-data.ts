@@ -133,17 +133,20 @@ export const getWaterUsageStats = ai.defineFlow(
 function getDailyData(allLogs: Record<string, any>, now: Date): HistoricalData[] {
   const todayStr = format(now, 'yyyy-MM-dd');
   const todayLog = allLogs[todayStr];
-  if (!todayLog || typeof todayLog !== 'object') return [];
+  if (!todayLog || typeof todayLog !== 'object') {
+    return [];
+  }
 
   const data: HistoricalData[] = [];
   const timeRegex = /^\d{2}-\d{2}-\d{2}$/; // HH-mm-ss format
 
   for (const timeKey in todayLog) {
+    // Ensure the key is a valid time format and the entry has TotalVolume
     if (timeRegex.test(timeKey) && todayLog[timeKey]?.TotalVolume !== undefined) {
       const usage = todayLog[timeKey].TotalVolume;
       data.push({
-        // Use the time format HH:mm for the chart label for readability
-        name: timeKey.substring(0, 5).replace('-', ':'), 
+        // Format the time as HH:MM for the chart label
+        name: timeKey.substring(0, 5).replace('-', ':'),
         usage: parseFloat(usage.toFixed(2)),
       });
     }
