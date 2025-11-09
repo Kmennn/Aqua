@@ -11,7 +11,7 @@ import { z } from 'genkit';
 import { initializeApp } from 'firebase/app';
 import { getDatabase, ref, get } from 'firebase/database';
 import { firebaseConfig } from '@/firebase/config';
-import { format, subDays, startOfWeek, eachDayOfInterval, endOfWeek, parse, isValid, subMonths, getMonth } from 'date-fns';
+import { format, subDays, startOfWeek, eachDayOfInterval, endOfWeek, parse, isValid, subMonths, getMonth, isSameMonth } from 'date-fns';
 
 // Initialize Firebase for the flow
 const firebaseApp = initializeApp(firebaseConfig, 'historical-data-flow');
@@ -92,7 +92,7 @@ export const getWaterUsageStats = ai.defineFlow(
         let weeklyTotal = 0;
         let daysWithData = 0;
         for (let i = 0; i < 7; i++) {
-            const dayStr = format(subDays(now, i + 1), 'yyyy-MM-dd');
+            const dayStr = format(subDays(now, i), 'yyyy-MM-dd');
             if (allLogs[dayStr]?.TotalVolume) {
                 weeklyTotal += allLogs[dayStr].TotalVolume;
                 daysWithData++;
@@ -100,11 +100,13 @@ export const getWaterUsageStats = ai.defineFlow(
         }
         const weeklyAverage = daysWithData > 0 ? weeklyTotal / daysWithData : 0;
         
-        const currentMonthPrefix = format(now, 'yyyy-MM');
         let monthlyTotal = 0;
         for (const dateStr in allLogs) {
-             if (dateStr.startsWith(currentMonthPrefix) && allLogs[dateStr]?.TotalVolume) {
-                monthlyTotal += allLogs[dateStr].TotalVolume;
+             if (dateStr.startsWith(format(now, 'yyyy-MM'))) {
+                const logDate = parse(dateStr, 'yyyy-MM-dd', new Date());
+                if (isValid(logDate) && isSameMonth(logDate, now) && allLogs[dateStr]?.TotalVolume) {
+                    monthlyTotal += allLogs[dateStr].TotalVolume;
+                }
              }
         }
         
@@ -156,10 +158,10 @@ function getWeeklyData(allLogs: Record<string, any>, now: Date): HistoricalData[
 
 function getMonthlyData(allLogs: Record<string, any>, now: Date): HistoricalData[] {
   const monthlyTotals: Record<string, number> = {};
+  const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
 
   for (const dateStr in allLogs) {
-    // Check if the key is a valid date format before parsing
-    if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
+    if (dateRegex.test(dateStr)) {
         const logDate = parse(dateStr, 'yyyy-MM-dd', new Date());
         if (isValid(logDate)) {
           const monthKey = format(logDate, 'yyyy-MM');
@@ -174,8 +176,12 @@ function getMonthlyData(allLogs: Record<string, any>, now: Date): HistoricalData
   const last12Months = eachDayOfInterval({
     start: subMonths(now, 11),
     end: now,
-  }).filter((d, i, arr) => i === 0 || getMonth(d) !== getMonth(arr[i-1]));
-
+  }).reduce<Date[]>((acc, d) => {
+    if (acc.length === 0 || !isSameMonth(d, acc[acc.length - 1])) {
+      acc.push(d);
+    }
+    return acc;
+  }, []);
 
   return last12Months.map(monthStart => {
     const monthKey = format(monthStart, 'yyyy-MM');
