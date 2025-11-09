@@ -11,7 +11,7 @@ import { z } from 'genkit';
 import { initializeApp } from 'firebase/app';
 import { getDatabase, ref, get } from 'firebase/database';
 import { firebaseConfig } from '@/firebase/config';
-import { format, subDays, startOfWeek, eachDayOfInterval, endOfWeek, parse, isValid, subMonths, getMonth, isSameMonth } from 'date-fns';
+import { format, subDays, eachDayOfInterval, parse, isValid, isSameMonth, getDaysInMonth, getDate } from 'date-fns';
 
 // Initialize Firebase for the flow
 const firebaseApp = initializeApp(firebaseConfig, 'historical-data-flow');
@@ -88,7 +88,7 @@ export const getWaterUsageStats = ai.defineFlow(
 
         const yesterdayStr = format(subDays(now, 1), 'yyyy-MM-dd');
         let yesterdayUsage = 0;
-        if (allLogs[yesterdayStr]) {
+        if (dateRegex.test(yesterdayStr) && allLogs[yesterdayStr]) {
            yesterdayUsage = Object.values(allLogs[yesterdayStr]).reduce((sum: number, entry: any) => sum + (entry.TotalVolume || 0), 0);
         }
         
@@ -141,18 +141,15 @@ function getDailyData(allLogs: Record<string, any>, now: Date): HistoricalData[]
   const timeRegex = /^\d{2}-\d{2}-\d{2}$/; // HH-mm-ss format
 
   for (const timeKey in todayLog) {
-    // Ensure the key is a valid time format and the entry has TotalVolume
     if (timeRegex.test(timeKey) && todayLog[timeKey]?.TotalVolume !== undefined) {
       const usage = todayLog[timeKey].TotalVolume;
       data.push({
-        // Format the time as HH:MM for the chart label
         name: timeKey.substring(0, 5).replace('-', ':'),
         usage: parseFloat(usage.toFixed(2)),
       });
     }
   }
 
-  // Sort by time to ensure the chart is chronological
   return data.sort((a, b) => a.name.localeCompare(b.name));
 }
 
@@ -168,53 +165,48 @@ function getWeeklyData(allLogs: Record<string, any>, now: Date): HistoricalData[
     const dateString = format(day, 'yyyy-MM-dd');
     let dailyTotal = 0;
     
-    // Check if a log for the specific date exists and is a valid date string
     if (dateRegex.test(dateString) && allLogs[dateString] && typeof allLogs[dateString] === 'object') {
-      // Sum the TotalVolume from all child nodes for that day
       dailyTotal = Object.values(allLogs[dateString]).reduce((sum: number, entry: any) => {
         return sum + (entry && typeof entry.TotalVolume === 'number' ? entry.TotalVolume : 0);
       }, 0);
     }
     
     return {
-      name: format(day, 'EEE'), // Format day as 'Mon', 'Tue', etc.
+      name: format(day, 'EEE'),
       usage: parseFloat(dailyTotal.toFixed(1)),
     };
   });
 }
 
 function getMonthlyData(allLogs: Record<string, any>, now: Date): HistoricalData[] {
-  const monthlyTotals: Record<string, number> = {};
+  const currentMonthStr = format(now, 'yyyy-MM');
   const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
+  const dailyTotals: Record<number, number> = {};
 
   for (const dateStr in allLogs) {
-    if (dateRegex.test(dateStr)) {
-        const logDate = parse(dateStr, 'yyyy-MM-dd', new Date());
-        if (isValid(logDate) && allLogs[dateStr]) {
-          const monthKey = format(logDate, 'yyyy-MM');
-          const dailyTotal = Object.values(allLogs[dateStr]).reduce((sum: number, entry: any) => sum + (entry.TotalVolume || 0), 0);
-          if (dailyTotal > 0) {
-            monthlyTotals[monthKey] = (monthlyTotals[monthKey] || 0) + dailyTotal;
-          }
+    if (dateRegex.test(dateStr) && dateStr.startsWith(currentMonthStr)) {
+      const logDate = parse(dateStr, 'yyyy-MM-dd', new Date());
+      if (isValid(logDate) && isSameMonth(logDate, now) && allLogs[dateStr]) {
+        const dayOfMonth = getDate(logDate);
+        const dailyTotal = Object.values(allLogs[dateStr]).reduce((sum: number, entry: any) => {
+            return sum + (entry && typeof entry.TotalVolume === 'number' ? entry.TotalVolume : 0);
+        }, 0);
+        
+        if (dailyTotal > 0) {
+            dailyTotals[dayOfMonth] = (dailyTotals[dayOfMonth] || 0) + dailyTotal;
         }
+      }
     }
   }
 
-  const last12Months = eachDayOfInterval({
-    start: subMonths(now, 11),
-    end: now,
-  }).reduce<Date[]>((acc, d) => {
-    if (acc.length === 0 || !isSameMonth(d, acc[acc.length - 1])) {
-      acc.push(d);
-    }
-    return acc;
-  }, []);
-
-  return last12Months.map(monthStart => {
-    const monthKey = format(monthStart, 'yyyy-MM');
-    return {
-      name: format(monthStart, 'MMM'),
-      usage: parseFloat((monthlyTotals[monthKey] || 0).toFixed(1)),
-    };
-  });
+  const daysInMonth = getDaysInMonth(now);
+  const data: HistoricalData[] = [];
+  for (let day = 1; day <= daysInMonth; day++) {
+    data.push({
+      name: String(day),
+      usage: parseFloat((dailyTotals[day] || 0).toFixed(1)),
+    });
+  }
+  
+  return data;
 }
