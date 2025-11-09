@@ -137,15 +137,18 @@ const getHistoricalData = async (
     case 'Day':
       const todayStr = format(now, 'yyyy-MM-dd');
       const todayLog = allLogs[todayStr];
+
       if (!todayLog) {
         console.log(`No data for today (${todayStr})`);
         return [];
       }
       
+      console.log("Verifying chart data source for today:", todayLog);
+
       for (let i = 0; i < 24; i++) {
         const hour = i.toString().padStart(2, '0');
-        const usage = todayLog[hour];
-        // Ensure usage is a number, default to 0 if not
+        const usage = todayLog[hour] || 0; // Use 0 if the key doesn't exist
+        
         data.push({
           name: `${hour}:00`,
           usage: typeof usage === 'number' ? usage : 0,
