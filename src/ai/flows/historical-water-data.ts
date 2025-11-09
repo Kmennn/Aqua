@@ -205,7 +205,7 @@ function getWeeklyData(allLogs: Record<string, any>, now: Date): HistoricalData[
     const dailyTotal = calculateTotalDayUsage(allLogs[dateString]);
     
     return {
-      name: format(day, 'EEE'),
+      name: format(day, 'EEE dd MMM'),
       usage: parseFloat(dailyTotal.toFixed(1)),
     };
   });
@@ -215,26 +215,29 @@ function getMonthlyData(allLogs: Record<string, any>, now: Date): HistoricalData
   const data: HistoricalData[] = [];
   const currentMonthStr = format(now, 'yyyy-MM');
   
-  const relevantDays: Record<string, number> = {};
+  const relevantDays: Record<string, { total: number; date: Date }> = {};
 
   for (const dateStr in allLogs) {
     const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
     if (dateRegex.test(dateStr) && dateStr.startsWith(currentMonthStr)) {
-        const dayOfMonth = dateStr.split('-')[2];
         const dailyTotal = calculateTotalDayUsage(allLogs[dateStr]);
-        relevantDays[dayOfMonth] = (relevantDays[dayOfMonth] || 0) + dailyTotal;
+        if (dailyTotal > 0) {
+            // Re-create a Date object to avoid timezone issues.
+            const [year, month, day] = dateStr.split('-').map(Number);
+            const dateObj = new Date(year, month - 1, day);
+            relevantDays[dateStr] = { total: dailyTotal, date: dateObj };
+        }
     }
   }
 
-  for(const day in relevantDays){
+  const sortedDays = Object.values(relevantDays).sort((a,b) => a.date.getTime() - b.date.getTime());
+
+  for(const dayData of sortedDays){
     data.push({
-        name: day,
-        usage: parseFloat(relevantDays[day].toFixed(1))
+        name: format(dayData.date, 'dd MMM'),
+        usage: parseFloat(dayData.total.toFixed(1))
     });
   }
-
-  // Ensure data is sorted by day
-  data.sort((a,b) => parseInt(a.name) - parseInt(b.name));
   
   return data;
 }
