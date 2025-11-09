@@ -1,5 +1,5 @@
 
-import { format, sub, startOfYesterday, startOfWeek, startOfMonth, eachDayOfInterval, getMonth, getYear, endOfWeek, parseISO, isValid, eachMonthOfInterval, endOfMonth } from 'date-fns';
+import { format, sub, startOfYesterday, startOfWeek, startOfMonth, eachDayOfInterval, getMonth, getYear, endOfWeek, parseISO, isValid, eachMonthOfInterval, endOfMonth, subDays } from 'date-fns';
 import { ref, get, Database } from 'firebase/database';
 import {
   type Alert,
@@ -113,10 +113,10 @@ const getAlerts = (todayConsumption: number, isLeak: boolean): Alert[] => {
 
 
 // --- Historical Data Generation from Firebase ---
-type FlowLog = { [hour: string]: number }; // e.g. { "00": 10.5, "01": 12.3, ... }
+type FlowLog = { [hour: string]: { TotalVolume?: number } }; // e.g. { "00": {TotalVolume: 10.5}, "01": {TotalVolume: 12.3}, ... }
 type DailyLog = { 
   [date: string]: { TotalVolume?: number } & FlowLog 
-}; // e.g. { "2024-07-28": { "TotalVolume": 150, "00": 10, ... } }
+}; // e.g. { "2024-07-28": { "TotalVolume": 150, "00": ... } }
 
 
 const getHistoricalData = async (
@@ -135,6 +135,22 @@ const getHistoricalData = async (
 
   switch (period) {
     case 'Day':
+      const debugPath = 'FlowLogs/2025-11-09';
+      const debugRef = ref(db, debugPath);
+      const debugSnapshot = await get(debugRef);
+      if (debugSnapshot.exists() && debugSnapshot.val() !== null) {
+          console.log(`Data for ${debugPath}:`, debugSnapshot.val());
+      } else {
+          console.log(`No data found at ${debugPath}. Fetching fallback.`);
+          const fallbackRef = ref(db, 'FlowSensor/TotalVolume');
+          const fallbackSnapshot = await get(fallbackRef);
+          if(fallbackSnapshot.exists()){
+            console.log('Fallback data at FlowSensor/TotalVolume:', fallbackSnapshot.val());
+          } else {
+            console.log('Fallback path FlowSensor/TotalVolume also empty.');
+          }
+      }
+
       const todayStr = format(now, 'yyyy-MM-dd');
       const todayLog = allLogs[todayStr];
 
@@ -147,11 +163,12 @@ const getHistoricalData = async (
 
       for (let i = 0; i < 24; i++) {
         const hour = i.toString().padStart(2, '0');
-        const usage = todayLog[hour] || 0; // Use 0 if the key doesn't exist
+        const hourData = todayLog[hour];
+        const usage = (hourData && typeof hourData.TotalVolume === 'number') ? hourData.TotalVolume : 0;
         
         data.push({
           name: `${hour}:00`,
-          usage: typeof usage === 'number' ? usage : 0,
+          usage: parseFloat(usage.toFixed(1)),
         });
       }
       return data;
@@ -211,7 +228,7 @@ const getRealHistoricalStats = async (db: Database) => {
     const allLogs: DailyLog = snapshot.val();
     
     // Yesterday's usage
-    const yesterdayStr = format(startOfYesterday(), 'yyyy-MM-dd');
+    const yesterdayStr = format(subDays(new Date(), 1), 'yyyy-MM-dd');
     const yesterdayLog = allLogs[yesterdayStr];
     const yesterdayUsage = (yesterdayLog && typeof yesterdayLog.TotalVolume === 'number') ? yesterdayLog.TotalVolume : 0;
     
@@ -219,7 +236,7 @@ const getRealHistoricalStats = async (db: Database) => {
     let weeklyTotal = 0;
     let daysWithDataInWeek = 0;
     for (let i = 1; i <= 7; i++) {
-        const day = sub(new Date(), { days: i });
+        const day = subDays(new Date(), i);
         const dateString = format(day, 'yyyy-MM-dd');
         const dayLog = allLogs[dateString];
         if (dayLog && typeof dayLog.TotalVolume === 'number') {
@@ -228,7 +245,6 @@ const getRealHistoricalStats = async (db: Database) => {
         }
     }
     const weeklyAverage = daysWithDataInWeek > 0 ? weeklyTotal / daysWithDataInWeek : 0;
-
 
     // Monthly Total
     const currentMonthPrefix = format(new Date(), 'yyyy-MM');
