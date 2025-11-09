@@ -58,19 +58,6 @@ export const getHistoricalWaterData = ai.defineFlow(
     const allLogs: Record<string, any> = snapshot.val();
     const now = new Date();
 
-    // --- DEBUGGING LOG ---
-    if (period === 'Day') {
-        const testDate = '2025-11-09';
-        const testHour = '15';
-        const specificLog = allLogs[testDate]?.[testHour];
-        if (specificLog) {
-            console.log(`Analytics for ${testDate} at ${testHour}:00 -`, { TotalVolume: specificLog.TotalVolume });
-        } else {
-            console.log(`No data found for ${testDate} at ${testHour}:00.`);
-        }
-    }
-    // --- END DEBUGGING LOG ---
-
     switch (period) {
       case 'Day':
         return getDailyData(allLogs, now);
@@ -100,15 +87,22 @@ export const getWaterUsageStats = ai.defineFlow(
         const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
 
         const yesterdayStr = format(subDays(now, 1), 'yyyy-MM-dd');
-        const yesterdayUsage = allLogs[yesterdayStr]?.TotalVolume ?? 0;
+        let yesterdayUsage = 0;
+        if (allLogs[yesterdayStr]) {
+           yesterdayUsage = Object.values(allLogs[yesterdayStr]).reduce((sum: number, entry: any) => sum + (entry.TotalVolume || 0), 0);
+        }
+        
 
         let weeklyTotal = 0;
         let daysWithData = 0;
         for (let i = 0; i < 7; i++) {
             const dayStr = format(subDays(now, i), 'yyyy-MM-dd');
-            if (allLogs[dayStr]?.TotalVolume) {
-                weeklyTotal += allLogs[dayStr].TotalVolume;
-                daysWithData++;
+            if (dateRegex.test(dayStr) && allLogs[dayStr]) {
+                 const dailyTotal = Object.values(allLogs[dayStr]).reduce((sum: number, entry: any) => sum + (entry.TotalVolume || 0), 0);
+                if (dailyTotal > 0) {
+                    weeklyTotal += dailyTotal;
+                    daysWithData++;
+                }
             }
         }
         const weeklyAverage = daysWithData > 0 ? weeklyTotal / daysWithData : 0;
@@ -118,8 +112,9 @@ export const getWaterUsageStats = ai.defineFlow(
         for (const dateStr in allLogs) {
              if (dateRegex.test(dateStr) && dateStr.startsWith(currentMonthStr)) {
                 const logDate = parse(dateStr, 'yyyy-MM-dd', new Date());
-                if (isValid(logDate) && isSameMonth(logDate, now) && allLogs[dateStr]?.TotalVolume) {
-                    monthlyTotal += allLogs[dateStr].TotalVolume;
+                if (isValid(logDate) && isSameMonth(logDate, now) && allLogs[dateStr]) {
+                    const dailyTotal = Object.values(allLogs[dateStr]).reduce((sum: number, entry: any) => sum + (entry.TotalVolume || 0), 0);
+                    monthlyTotal += dailyTotal;
                 }
              }
         }
@@ -138,19 +133,26 @@ export const getWaterUsageStats = ai.defineFlow(
 function getDailyData(allLogs: Record<string, any>, now: Date): HistoricalData[] {
   const todayStr = format(now, 'yyyy-MM-dd');
   const todayLog = allLogs[todayStr];
-  if (!todayLog) return [];
+  if (!todayLog || typeof todayLog !== 'object') return [];
 
   const data: HistoricalData[] = [];
-  for (let i = 0; i < 24; i++) {
-    const hour = i.toString().padStart(2, '0');
-    const usage = todayLog[hour]?.TotalVolume ?? 0;
-    data.push({
-      name: `${hour}:00`,
-      usage: parseFloat(usage.toFixed(1)),
-    });
+  const timeRegex = /^\d{2}-\d{2}-\d{2}$/; // HH-mm-ss format
+
+  for (const timeKey in todayLog) {
+    if (timeRegex.test(timeKey) && todayLog[timeKey]?.TotalVolume !== undefined) {
+      const usage = todayLog[timeKey].TotalVolume;
+      data.push({
+        // Use the time format HH:mm for the chart label for readability
+        name: timeKey.substring(0, 5).replace('-', ':'), 
+        usage: parseFloat(usage.toFixed(2)),
+      });
+    }
   }
-  return data;
+
+  // Sort by time to ensure the chart is chronological
+  return data.sort((a, b) => a.name.localeCompare(b.name));
 }
+
 
 function getWeeklyData(allLogs: Record<string, any>, now: Date): HistoricalData[] {
   const startOfCurrentWeek = startOfWeek(now, { weekStartsOn: 1 });
@@ -158,13 +160,17 @@ function getWeeklyData(allLogs: Record<string, any>, now: Date): HistoricalData[
     start: startOfCurrentWeek,
     end: endOfWeek(now, { weekStartsOn: 1 }),
   });
+  const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
 
   return daysOfWeek.map(day => {
     const dateString = format(day, 'yyyy-MM-dd');
-    const usage = allLogs[dateString]?.TotalVolume ?? 0;
+    let dailyTotal = 0;
+    if (dateRegex.test(dateString) && allLogs[dateString]) {
+        dailyTotal = Object.values(allLogs[dateString]).reduce((sum: number, entry: any) => sum + (entry.TotalVolume || 0), 0);
+    }
     return {
       name: format(day, 'EEE'),
-      usage: parseFloat(usage.toFixed(1)),
+      usage: parseFloat(dailyTotal.toFixed(1)),
     };
   });
 }
@@ -176,9 +182,9 @@ function getMonthlyData(allLogs: Record<string, any>, now: Date): HistoricalData
   for (const dateStr in allLogs) {
     if (dateRegex.test(dateStr)) {
         const logDate = parse(dateStr, 'yyyy-MM-dd', new Date());
-        if (isValid(logDate)) {
+        if (isValid(logDate) && allLogs[dateStr]) {
           const monthKey = format(logDate, 'yyyy-MM');
-          const dailyTotal = allLogs[dateStr]?.TotalVolume ?? 0;
+          const dailyTotal = Object.values(allLogs[dateStr]).reduce((sum: number, entry: any) => sum + (entry.TotalVolume || 0), 0);
           if (dailyTotal > 0) {
             monthlyTotals[monthKey] = (monthlyTotals[monthKey] || 0) + dailyTotal;
           }
