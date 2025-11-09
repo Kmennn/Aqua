@@ -12,7 +12,7 @@ import { z } from 'zod';
 import { initializeApp } from 'firebase/app';
 import { getDatabase, ref, get } from 'firebase/database';
 import { firebaseConfig } from '@/firebase/config';
-import { format, subDays, eachDayOfInterval } from 'date-fns';
+import { format, subDays, eachDayOfInterval, getMonth, getYear } from 'date-fns';
 
 // Initialize Firebase for the flow
 const firebaseApp = initializeApp(firebaseConfig, 'historical-data-flow');
@@ -212,32 +212,26 @@ function getWeeklyData(allLogs: Record<string, any>, now: Date): HistoricalData[
 }
 
 function getMonthlyData(allLogs: Record<string, any>, now: Date): HistoricalData[] {
-  const data: HistoricalData[] = [];
-  const currentMonthStr = format(now, 'yyyy-MM');
-  
-  const relevantDays: Record<string, { total: number; date: Date }> = {};
+  const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const currentYear = getYear(now);
+  const monthlyTotals: number[] = Array(12).fill(0);
+
+  const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
 
   for (const dateStr in allLogs) {
-    const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
-    if (dateRegex.test(dateStr) && dateStr.startsWith(currentMonthStr)) {
+    if (dateRegex.test(dateStr)) {
+      const [year, month, day] = dateStr.split('-').map(Number);
+      if (year === currentYear) {
         const dailyTotal = calculateTotalDayUsage(allLogs[dateStr]);
         if (dailyTotal > 0) {
-            // Re-create a Date object to avoid timezone issues.
-            const [year, month, day] = dateStr.split('-').map(Number);
-            const dateObj = new Date(year, month - 1, day);
-            relevantDays[dateStr] = { total: dailyTotal, date: dateObj };
+          monthlyTotals[month - 1] += dailyTotal;
         }
+      }
     }
   }
 
-  const sortedDays = Object.values(relevantDays).sort((a,b) => a.date.getTime() - b.date.getTime());
-
-  for(const dayData of sortedDays){
-    data.push({
-        name: format(dayData.date, 'dd MMM'),
-        usage: parseFloat(dayData.total.toFixed(1))
-    });
-  }
-  
-  return data;
+  return monthNames.map((name, index) => ({
+    name: name,
+    usage: parseFloat(monthlyTotals[index].toFixed(1)),
+  }));
 }
