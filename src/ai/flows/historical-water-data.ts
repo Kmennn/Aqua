@@ -204,7 +204,7 @@ function getDailyData(allLogs: Record<string, any>, now: Date): HistoricalData[]
         console.log(`Time: ${timeKey} | Previous Volume: ${lastVolume.toFixed(2)}L | Current Volume: ${currentVolume.toFixed(2)}L | Difference: ${usage.toFixed(2)}L`);
         
         // Ignore resets or invalid readings
-        if (usage < 0) { 
+        if (usage <= 0) { 
             usage = 0; 
         }
 
@@ -325,7 +325,7 @@ function getHourlyUsageForDay(dayLog: Record<string, any>): Record<number, numbe
         if (reading && typeof reading.TotalVolume === 'number') {
             const currentVolume = reading.TotalVolume;
             let usage = currentVolume - lastVolume;
-            if (usage < 0) usage = 0;
+            if (usage <= 0) usage = 0;
             
             if (usage > 0) {
               const hour = parseInt(timeKey.substring(0, 2), 10);
@@ -339,7 +339,7 @@ function getHourlyUsageForDay(dayLog: Record<string, any>): Record<number, numbe
 }
 
 function findPeak(hourlyUsage: Record<number, number>, startHour: number, endHour: number): { time: string; usage: number } | null {
-    let peakUsage = -1;
+    let peakUsage = 0;
     let peakHour = -1;
 
     for (let hour = startHour; hour < endHour; hour++) {
@@ -350,7 +350,7 @@ function findPeak(hourlyUsage: Record<number, number>, startHour: number, endHou
         }
     }
 
-    if (peakHour === -1 || peakUsage === 0) return null;
+    if (peakHour === -1 || peakUsage <= 0) return null;
 
     const nextHour = peakHour + 1;
     const timeFormat = (h: number) => h < 12 ? `${h} AM` : h === 12 ? '12 PM' : `${h-12} PM`;
@@ -383,5 +383,3 @@ function getWeekTotal(allLogs: Record<string, any>, endDate: Date, offsetDays: n
     }
     return total;
 }
-
-    
