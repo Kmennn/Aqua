@@ -1,17 +1,15 @@
+
 import {
   Card,
   CardContent,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { ArrowDown, ArrowUp } from 'lucide-react';
 
 type Stat = {
   title: string;
   value: string;
   unit: string;
-  change: number;
-  changeText: string;
 };
 
 interface StatsCardsProps {
@@ -29,22 +27,16 @@ export default function StatsCards({ stats }: StatsCardsProps) {
       title: "Yesterday's Usage",
       value: stats.yesterday.toFixed(1),
       unit: 'L',
-      change: 5, // Mock change data
-      changeText: 'vs yesterday',
     },
     {
       title: 'Weekly Average',
       value: stats.weeklyAverage.toFixed(1),
       unit: 'L',
-      change: -2, // Mock change data
-      changeText: 'vs last week',
     },
     {
       title: 'Monthly Total',
       value: stats.monthlyTotal.toFixed(1),
       unit: 'L',
-      change: 8, // Mock change data
-      changeText: 'vs last month',
     },
   ];
 
@@ -67,20 +59,9 @@ export default function StatsCards({ stats }: StatsCardsProps) {
                 {stat.unit}
               </span>
             </div>
-            <div
-              className={`text-xs flex items-center gap-1 ${
-                stat.change >= 0 ? 'text-red-500' : 'text-green-500'
-              }`}
-            >
-              {stat.change >= 0 ? (
-                <ArrowUp className="h-3 w-3" />
-              ) : (
-                <ArrowDown className="h-3 w-3" />
-              )}
-              <span>
-                {stat.change}% {stat.changeText}
-              </span>
-            </div>
+            <p className="text-xs text-muted-foreground h-4">
+              {/* Placeholder for future comparison text */}
+            </p>
           </CardContent>
         </Card>
       ))}

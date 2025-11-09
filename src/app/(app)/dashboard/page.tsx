@@ -55,9 +55,13 @@ export default function DashboardPage() {
 
     fetchStats();
 
+    // Re-fetch historical stats periodically (e.g., every hour) or on a trigger
+    const intervalId = setInterval(fetchStats, 3600000); 
+
     return () => {
       unsubscribeFlowRate();
       unsubscribeTotalLiters();
+      clearInterval(intervalId);
     };
   }, [database]);
 
