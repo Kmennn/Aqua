@@ -158,21 +158,26 @@ function getDailyData(allLogs: Record<string, any>, now: Date): HistoricalData[]
 
 
 function getWeeklyData(allLogs: Record<string, any>, now: Date): HistoricalData[] {
-  const startOfCurrentWeek = startOfWeek(now, { weekStartsOn: 1 });
-  const daysOfWeek = eachDayOfInterval({
-    start: startOfCurrentWeek,
-    end: endOfWeek(now, { weekStartsOn: 1 }),
+  const weekDays = eachDayOfInterval({
+    start: subDays(now, 6),
+    end: now,
   });
   const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
 
-  return daysOfWeek.map(day => {
+  return weekDays.map(day => {
     const dateString = format(day, 'yyyy-MM-dd');
     let dailyTotal = 0;
-    if (dateRegex.test(dateString) && allLogs[dateString]) {
-        dailyTotal = Object.values(allLogs[dateString]).reduce((sum: number, entry: any) => sum + (entry.TotalVolume || 0), 0);
+    
+    // Check if a log for the specific date exists and is a valid date string
+    if (dateRegex.test(dateString) && allLogs[dateString] && typeof allLogs[dateString] === 'object') {
+      // Sum the TotalVolume from all child nodes for that day
+      dailyTotal = Object.values(allLogs[dateString]).reduce((sum: number, entry: any) => {
+        return sum + (entry && typeof entry.TotalVolume === 'number' ? entry.TotalVolume : 0);
+      }, 0);
     }
+    
     return {
-      name: format(day, 'EEE'),
+      name: format(day, 'EEE'), // Format day as 'Mon', 'Tue', etc.
       usage: parseFloat(dailyTotal.toFixed(1)),
     };
   });
