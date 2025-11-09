@@ -56,8 +56,20 @@ export const getHistoricalWaterData = ai.defineFlow(
     }
 
     const allLogs: Record<string, any> = snapshot.val();
-    console.log(`Flow 'getHistoricalWaterData': Fetched ${Object.keys(allLogs).length} records from FlowLogs.`);
     const now = new Date();
+
+    // --- DEBUGGING LOG ---
+    if (period === 'Day') {
+        const testDate = '2025-11-09';
+        const testHour = '15';
+        const specificLog = allLogs[testDate]?.[testHour];
+        if (specificLog) {
+            console.log(`Analytics for ${testDate} at ${testHour}:00 -`, { TotalVolume: specificLog.TotalVolume });
+        } else {
+            console.log(`No data found for ${testDate} at ${testHour}:00.`);
+        }
+    }
+    // --- END DEBUGGING LOG ---
 
     switch (period) {
       case 'Day':
@@ -85,6 +97,7 @@ export const getWaterUsageStats = ai.defineFlow(
         }
         const allLogs: Record<string, any> = snapshot.val();
         const now = new Date();
+        const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
 
         const yesterdayStr = format(subDays(now, 1), 'yyyy-MM-dd');
         const yesterdayUsage = allLogs[yesterdayStr]?.TotalVolume ?? 0;
@@ -101,8 +114,9 @@ export const getWaterUsageStats = ai.defineFlow(
         const weeklyAverage = daysWithData > 0 ? weeklyTotal / daysWithData : 0;
         
         let monthlyTotal = 0;
+        const currentMonthStr = format(now, 'yyyy-MM');
         for (const dateStr in allLogs) {
-             if (dateStr.startsWith(format(now, 'yyyy-MM'))) {
+             if (dateRegex.test(dateStr) && dateStr.startsWith(currentMonthStr)) {
                 const logDate = parse(dateStr, 'yyyy-MM-dd', new Date());
                 if (isValid(logDate) && isSameMonth(logDate, now) && allLogs[dateStr]?.TotalVolume) {
                     monthlyTotal += allLogs[dateStr].TotalVolume;
@@ -124,7 +138,6 @@ export const getWaterUsageStats = ai.defineFlow(
 function getDailyData(allLogs: Record<string, any>, now: Date): HistoricalData[] {
   const todayStr = format(now, 'yyyy-MM-dd');
   const todayLog = allLogs[todayStr];
-  console.log(`Daily data for ${todayStr}:`, todayLog);
   if (!todayLog) return [];
 
   const data: HistoricalData[] = [];
