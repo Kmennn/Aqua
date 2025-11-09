@@ -22,8 +22,3 @@ export type UserProfile = {
   email: string;
   avatarUrl: string;
 };
-
-export type HistoricalData = {
-  name: string;
-  usage: number;
-};

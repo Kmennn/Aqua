@@ -14,6 +14,7 @@ import { useState, useEffect } from 'react';
 import { ref, onValue } from 'firebase/database';
 import { useDatabase } from '@/firebase/provider';
 import { waterDataService } from '@/lib/data';
+import { getWaterUsageStatsAction } from '@/lib/actions';
 
 export default function DashboardPage() {
   const database = useDatabase();
@@ -49,7 +50,7 @@ export default function DashboardPage() {
     });
 
     const fetchStats = async () => {
-      const stats = await waterDataService.getRealHistoricalStats(database);
+      const stats = await getWaterUsageStatsAction();
       setUsageStats(stats);
     };
 

@@ -11,40 +11,49 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Download, Sunrise, Sunset, ArrowDown, ArrowUp } from 'lucide-react';
-import { HistoricalChart, type Period } from '@/components/app/analytics/historical-chart';
+import { HistoricalChart } from '@/components/app/analytics/historical-chart';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { waterDataService } from '@/lib/data';
-import type { HistoricalData } from '@/lib/types';
-import { useDatabase } from '@/firebase';
+import { getHistoricalDataAction } from '@/lib/actions';
+import { type Period, type HistoricalData } from '@/ai/flows/historical-water-data';
 
 export default function AnalyticsPage() {
   const [period, setPeriod] = useState<Period>('Week');
   const [historicalData, setHistoricalData] = useState<HistoricalData[]>([]);
+  const [loading, setLoading] = useState(true);
   const [comparison, setComparison] = useState({
     current: 0,
     previous: 0,
     change: 0,
   });
-  const database = useDatabase();
 
   useEffect(() => {
-    if (!database) return;
-  
     const fetchData = async () => {
-      const data = await waterDataService.getHistoricalData(period, database);
+      setLoading(true);
+      const data = await getHistoricalDataAction(period);
       setHistoricalData(data);
+      setLoading(false);
+
+      if (period === 'Week' && data.length > 0) {
+        const weeklyData = data.slice(-7); // Look at the last 7 days
+        const currentWeekUsage = weeklyData.reduce((acc, day) => acc + day.usage, 0);
+
+        // For simplicity, we'll compare to a static previous week.
+        // A real implementation would fetch the previous week's data.
+        const previousWeekUsage = 1863;
+        const change = previousWeekUsage > 0
+            ? ((currentWeekUsage - previousWeekUsage) / previousWeekUsage) * 100
+            : 0;
+
+        setComparison({
+          current: Math.round(currentWeekUsage),
+          previous: previousWeekUsage,
+          change: parseFloat(change.toFixed(1)),
+        });
+      }
     };
 
     fetchData();
-
-    // Setup comparison data (can also be derived from real data in a real app)
-    // For now, keeping it simple
-    if (period === 'Week') {
-        // This could be calculated from getHistoricalData for the previous week
-        setComparison({ current: 1630, previous: 1863, change: -12.5 });
-    }
-
-  }, [period, database]);
+  }, [period]);
 
   return (
     <div className="space-y-8">
@@ -72,7 +81,7 @@ export default function AnalyticsPage() {
           </Tabs>
         </CardHeader>
         <CardContent>
-          <HistoricalChart period={period} data={historicalData} />
+          <HistoricalChart period={period} data={historicalData} loading={loading} />
         </CardContent>
       </Card>
 
@@ -119,7 +128,7 @@ export default function AnalyticsPage() {
                 <p className='text-4xl font-bold'>{comparison.current} <span className='text-2xl text-muted-foreground'>L</span></p>
                 <div className={`flex items-center gap-1 text-lg font-semibold ${comparison.change < 0 ? 'text-green-500' : 'text-red-500'}`}>
                   {comparison.change < 0 ? <ArrowDown className='h-5 w-5' /> : <ArrowUp className='h-5 w-5' />}
-                  <span>{comparison.change}%</span>
+                  <span>{Math.abs(comparison.change)}%</span>
                 </div>
               </div>
               <p className='text-sm text-muted-foreground mt-2'>vs {comparison.previous} L in the previous period</p>

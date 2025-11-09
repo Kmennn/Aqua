@@ -4,6 +4,13 @@ import {
   getPersonalizedWaterConservationTips,
   type PersonalizedWaterConservationTipsOutput,
 } from '@/ai/flows/personalized-water-conservation-tips';
+import {
+  getHistoricalWaterData,
+  getWaterUsageStats,
+  type HistoricalData,
+  type Period,
+  type WaterUsageStats,
+} from '@/ai/flows/historical-water-data';
 import { waterDataService } from '@/lib/data';
 
 const mockTips: PersonalizedWaterConservationTipsOutput = [
@@ -39,5 +46,29 @@ export async function getAITipsAction(consumption: number, isLeak: boolean): Pro
     console.error("Error fetching AI tips:", error);
     // In case of any API error, return mock data
     return mockTips;
+  }
+}
+
+export async function getHistoricalDataAction(period: Period): Promise<HistoricalData[]> {
+  try {
+    const historicalData = await getHistoricalWaterData({ period });
+    return historicalData;
+  } catch (error) {
+    console.error(`Error fetching historical data for period: ${period}`, error);
+    return [];
+  }
+}
+
+export async function getWaterUsageStatsAction(): Promise<WaterUsageStats> {
+  try {
+    const stats = await getWaterUsageStats();
+    return stats;
+  } catch (error) {
+    console.error('Error fetching water usage stats', error);
+    return {
+      yesterday: 0,
+      weeklyAverage: 0,
+      monthlyTotal: 0,
+    };
   }
 }

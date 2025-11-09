@@ -18,9 +18,9 @@ import {
   ChartLegendContent,
 } from '@/components/ui/chart';
 import { Info } from 'lucide-react';
-import { type HistoricalData } from '@/lib/types';
+import { type HistoricalData, type Period } from '@/ai/flows/historical-water-data';
+import { Skeleton } from '@/components/ui/skeleton';
 
-export type Period = 'Day' | 'Week' | 'Month';
 
 const chartConfig = {
   usage: {
@@ -32,10 +32,15 @@ const chartConfig = {
 interface HistoricalChartProps {
     period: Period;
     data: HistoricalData[];
+    loading: boolean;
 }
 
-export function HistoricalChart({ period, data: chartData }: HistoricalChartProps) {
+export function HistoricalChart({ period, data: chartData, loading }: HistoricalChartProps) {
   
+  if (loading) {
+    return <Skeleton className="h-[400px] w-full" />
+  }
+
   if (chartData.length === 0) {
     return (
       <div className="h-[400px] w-full flex flex-col items-center justify-center gap-4 bg-muted/50 rounded-lg">
