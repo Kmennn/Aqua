@@ -12,7 +12,7 @@ import { z } from 'zod';
 import { initializeApp } from 'firebase/app';
 import { getDatabase, ref, get } from 'firebase/database';
 import { firebaseConfig } from '@/firebase/config';
-import { format, subDays, eachDayOfInterval, parse, isValid, isSameMonth, getDaysInMonth, getDate } from 'date-fns';
+import { format, subDays, eachDayOfInterval } from 'date-fns';
 
 // Initialize Firebase for the flow
 const firebaseApp = initializeApp(firebaseConfig, 'historical-data-flow');
@@ -94,10 +94,12 @@ export const getWaterUsageStats = ai.defineFlow(
         let daysWithData = 0;
         for (let i = 0; i < 7; i++) {
             const dayStr = format(subDays(now, i), 'yyyy-MM-dd');
-            const dailyTotal = calculateTotalDayUsage(allLogs[dayStr]);
-            if (dailyTotal > 0) {
-                weeklyTotal += dailyTotal;
-                daysWithData++;
+            if(allLogs[dayStr]){
+                const dailyTotal = calculateTotalDayUsage(allLogs[dayStr]);
+                if (dailyTotal > 0) {
+                    weeklyTotal += dailyTotal;
+                    daysWithData++;
+                }
             }
         }
         const weeklyAverage = daysWithData > 0 ? weeklyTotal / daysWithData : 0;
@@ -142,8 +144,10 @@ function getDailyData(allLogs: Record<string, any>, now: Date): HistoricalData[]
         const currentVolume = reading.TotalVolume;
         let usage = currentVolume - lastVolume;
 
+        console.log(`Time: ${timeKey} | Previous Volume: ${lastVolume.toFixed(2)}L | Current Volume: ${currentVolume.toFixed(2)}L | Difference: ${usage.toFixed(2)}L`);
+        
         // Ignore resets or invalid readings
-        if (usage <= 0 && lastVolume > 0) {
+        if (usage <= 0) { 
             usage = 0; 
         }
 
@@ -208,19 +212,29 @@ function getWeeklyData(allLogs: Record<string, any>, now: Date): HistoricalData[
 }
 
 function getMonthlyData(allLogs: Record<string, any>, now: Date): HistoricalData[] {
-  const daysInMonth = getDaysInMonth(now);
   const data: HistoricalData[] = [];
+  const currentMonthStr = format(now, 'yyyy-MM');
   
-  for (let day = 1; day <= daysInMonth; day++) {
-    const date = new Date(now.getFullYear(), now.getMonth(), day);
-    const dateString = format(date, 'yyyy-MM-dd');
-    const dailyTotal = calculateTotalDayUsage(allLogs[dateString]);
+  const relevantDays: Record<string, number> = {};
 
+  for (const dateStr in allLogs) {
+    const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
+    if (dateRegex.test(dateStr) && dateStr.startsWith(currentMonthStr)) {
+        const dayOfMonth = dateStr.split('-')[2];
+        const dailyTotal = calculateTotalDayUsage(allLogs[dateStr]);
+        relevantDays[dayOfMonth] = (relevantDays[dayOfMonth] || 0) + dailyTotal;
+    }
+  }
+
+  for(const day in relevantDays){
     data.push({
-      name: String(day),
-      usage: parseFloat(dailyTotal.toFixed(1)),
+        name: day,
+        usage: parseFloat(relevantDays[day].toFixed(1))
     });
   }
+
+  // Ensure data is sorted by day
+  data.sort((a,b) => parseInt(a.name) - parseInt(b.name));
   
   return data;
 }
