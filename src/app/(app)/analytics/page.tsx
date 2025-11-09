@@ -15,6 +15,7 @@ import { HistoricalChart } from '@/components/app/analytics/historical-chart';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { getHistoricalDataAction } from '@/lib/actions';
 import { type Period, type HistoricalData } from '@/ai/flows/historical-water-data';
+import { subDays, format } from 'date-fns';
 
 export default function AnalyticsPage() {
   const [period, setPeriod] = useState<Period>('Week');
@@ -33,19 +34,40 @@ export default function AnalyticsPage() {
     setLoading(false);
 
     if (period === 'Week' && data.length > 0) {
-      const weeklyData = data.slice(-7); // Look at the last 7 days
-      const currentWeekUsage = weeklyData.reduce((acc, day) => acc + day.usage, 0);
+      const today = new Date();
+      const last7DaysData = data.filter(d => {
+        const date = new Date(d.name);
+        return date >= subDays(today, 6);
+      });
+      const currentWeekUsage = last7DaysData.reduce((acc, day) => acc + day.usage, 0);
 
-      // For simplicity, we'll compare to a static previous week.
-      // A real implementation would fetch the previous week's data.
-      const previousWeekUsage = 1863;
+      // Fetch data for the previous week for comparison
+      const prevWeekEndDate = subDays(today, 7);
+      const prevWeekStartDate = subDays(today, 13);
+      
+      // We need to call the action again for a different date range,
+      // but for now, we will simulate this by filtering the full month data
+      // This part assumes getHistoricalDataAction("Month") would give us enough data.
+      // For a more robust solution, the action itself should support date ranges.
+      const monthData = await getHistoricalDataAction("Month");
+      
+      let previousWeekUsage = 0;
+      if(monthData.length > 0) {
+        const prevWeekData = monthData.filter(d => {
+            const date = new Date(d.name);
+            return date >= prevWeekStartDate && date <= prevWeekEndDate;
+        });
+        previousWeekUsage = prevWeekData.reduce((acc, day) => acc + day.usage, 0);
+      }
+
+
       const change = previousWeekUsage > 0
           ? ((currentWeekUsage - previousWeekUsage) / previousWeekUsage) * 100
-          : 0;
+          : currentWeekUsage > 0 ? 100 : 0;
 
       setComparison({
         current: Math.round(currentWeekUsage),
-        previous: previousWeekUsage,
+        previous: Math.round(previousWeekUsage),
         change: parseFloat(change.toFixed(1)),
       });
     }
