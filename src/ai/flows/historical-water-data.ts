@@ -8,7 +8,7 @@
  */
 
 import { ai } from '@/ai/genkit';
-import { z } from 'genkit';
+import { z } from 'zod';
 import { initializeApp } from 'firebase/app';
 import { getDatabase, ref, get } from 'firebase/database';
 import { firebaseConfig } from '@/firebase/config';
@@ -86,25 +86,18 @@ export const getWaterUsageStats = ai.defineFlow(
         }
         const allLogs: Record<string, any> = snapshot.val();
         const now = new Date();
-        const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
 
         const yesterdayStr = format(subDays(now, 1), 'yyyy-MM-dd');
-        let yesterdayUsage = 0;
-        if (dateRegex.test(yesterdayStr) && allLogs[yesterdayStr]) {
-           yesterdayUsage = Object.values(allLogs[yesterdayStr]).reduce((sum: number, entry: any) => sum + (entry.TotalVolume || 0), 0);
-        }
+        const yesterdayUsage = calculateTotalDayUsage(allLogs[yesterdayStr]);
         
-
         let weeklyTotal = 0;
         let daysWithData = 0;
         for (let i = 0; i < 7; i++) {
             const dayStr = format(subDays(now, i), 'yyyy-MM-dd');
-            if (dateRegex.test(dayStr) && allLogs[dayStr]) {
-                 const dailyTotal = Object.values(allLogs[dayStr]).reduce((sum: number, entry: any) => sum + (entry.TotalVolume || 0), 0);
-                if (dailyTotal > 0) {
-                    weeklyTotal += dailyTotal;
-                    daysWithData++;
-                }
+            const dailyTotal = calculateTotalDayUsage(allLogs[dayStr]);
+            if (dailyTotal > 0) {
+                weeklyTotal += dailyTotal;
+                daysWithData++;
             }
         }
         const weeklyAverage = daysWithData > 0 ? weeklyTotal / daysWithData : 0;
@@ -112,12 +105,9 @@ export const getWaterUsageStats = ai.defineFlow(
         let monthlyTotal = 0;
         const currentMonthStr = format(now, 'yyyy-MM');
         for (const dateStr in allLogs) {
+             const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
              if (dateRegex.test(dateStr) && dateStr.startsWith(currentMonthStr)) {
-                const logDate = parse(dateStr, 'yyyy-MM-dd', new Date());
-                if (isValid(logDate) && isSameMonth(logDate, now) && allLogs[dateStr]) {
-                    const dailyTotal = Object.values(allLogs[dateStr]).reduce((sum: number, entry: any) => sum + (entry.TotalVolume || 0), 0);
-                    monthlyTotal += dailyTotal;
-                }
+                monthlyTotal += calculateTotalDayUsage(allLogs[dateStr]);
              }
         }
         
@@ -141,18 +131,62 @@ function getDailyData(allLogs: Record<string, any>, now: Date): HistoricalData[]
 
   const data: HistoricalData[] = [];
   const timeRegex = /^\d{2}-\d{2}-\d{2}$/; // HH-mm-ss format
+  
+  const sortedTimes = Object.keys(todayLog).filter(t => timeRegex.test(t)).sort();
+  
+  let lastVolume = 0;
 
-  for (const timeKey in todayLog) {
-    if (timeRegex.test(timeKey) && todayLog[timeKey]?.TotalVolume !== undefined) {
-      const usage = todayLog[timeKey].TotalVolume;
-      data.push({
-        name: timeKey.substring(0, 5).replace('-', ':'),
-        usage: parseFloat(usage.toFixed(2)),
-      });
-    }
+  for (const timeKey of sortedTimes) {
+      const reading = todayLog[timeKey];
+      if (reading && typeof reading.TotalVolume === 'number') {
+        const currentVolume = reading.TotalVolume;
+        let usage = currentVolume - lastVolume;
+
+        // Ignore resets or invalid readings
+        if (usage <= 0 && lastVolume > 0) {
+            usage = 0; 
+        }
+
+        data.push({
+            name: timeKey.substring(0, 5).replace('-', ':'),
+            usage: parseFloat(usage.toFixed(2)),
+        });
+
+        lastVolume = currentVolume;
+      }
   }
 
-  return data.sort((a, b) => a.name.localeCompare(b.name));
+  return data;
+}
+
+function calculateTotalDayUsage(dayLog: Record<string, any>): number {
+    if (!dayLog || typeof dayLog !== 'object') {
+        return 0;
+    }
+    const timeRegex = /^\d{2}-\d{2}-\d{2}$/;
+    const sortedTimes = Object.keys(dayLog).filter(t => timeRegex.test(t)).sort();
+
+    if (sortedTimes.length === 0) {
+        return 0;
+    }
+
+    let totalUsage = 0;
+    let lastVolume = 0;
+
+    for (const timeKey of sortedTimes) {
+        const reading = dayLog[timeKey];
+        if (reading && typeof reading.TotalVolume === 'number') {
+            const currentVolume = reading.TotalVolume;
+            const usage = currentVolume - lastVolume;
+
+            if (usage > 0) {
+                totalUsage += usage;
+            }
+            
+            lastVolume = currentVolume;
+        }
+    }
+    return totalUsage;
 }
 
 
@@ -161,17 +195,10 @@ function getWeeklyData(allLogs: Record<string, any>, now: Date): HistoricalData[
     start: subDays(now, 6),
     end: now,
   });
-  const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
 
   return weekDays.map(day => {
     const dateString = format(day, 'yyyy-MM-dd');
-    let dailyTotal = 0;
-    
-    if (dateRegex.test(dateString) && allLogs[dateString] && typeof allLogs[dateString] === 'object') {
-      dailyTotal = Object.values(allLogs[dateString]).reduce((sum: number, entry: any) => {
-        return sum + (entry && typeof entry.TotalVolume === 'number' ? entry.TotalVolume : 0);
-      }, 0);
-    }
+    const dailyTotal = calculateTotalDayUsage(allLogs[dateString]);
     
     return {
       name: format(day, 'EEE'),
@@ -181,32 +208,17 @@ function getWeeklyData(allLogs: Record<string, any>, now: Date): HistoricalData[
 }
 
 function getMonthlyData(allLogs: Record<string, any>, now: Date): HistoricalData[] {
-  const currentMonthStr = format(now, 'yyyy-MM');
-  const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
-  const dailyTotals: Record<number, number> = {};
-
-  for (const dateStr in allLogs) {
-    if (dateRegex.test(dateStr) && dateStr.startsWith(currentMonthStr)) {
-      const logDate = parse(dateStr, 'yyyy-MM-dd', new Date());
-      if (isValid(logDate) && isSameMonth(logDate, now) && allLogs[dateStr]) {
-        const dayOfMonth = getDate(logDate);
-        const dailyTotal = Object.values(allLogs[dateStr]).reduce((sum: number, entry: any) => {
-            return sum + (entry && typeof entry.TotalVolume === 'number' ? entry.TotalVolume : 0);
-        }, 0);
-        
-        if (dailyTotal > 0) {
-            dailyTotals[dayOfMonth] = (dailyTotals[dayOfMonth] || 0) + dailyTotal;
-        }
-      }
-    }
-  }
-
   const daysInMonth = getDaysInMonth(now);
   const data: HistoricalData[] = [];
+  
   for (let day = 1; day <= daysInMonth; day++) {
+    const date = new Date(now.getFullYear(), now.getMonth(), day);
+    const dateString = format(date, 'yyyy-MM-dd');
+    const dailyTotal = calculateTotalDayUsage(allLogs[dateString]);
+
     data.push({
       name: String(day),
-      usage: parseFloat((dailyTotals[day] || 0).toFixed(1)),
+      usage: parseFloat(dailyTotal.toFixed(1)),
     });
   }
   
