@@ -69,9 +69,10 @@ export async function getWaterUsageStatsAction(): Promise<WaterUsageStats> {
   } catch (error) {
     console.error('Error fetching water usage stats', error);
     return {
-      yesterday: 0,
-      weeklyAverage: 0,
-      monthlyTotal: 0,
+      today: null,
+      yesterday: null,
+      weeklyAverage: null,
+      monthlyTotal: null,
     };
   }
 }
@@ -90,5 +91,3 @@ export async function getUsageAnalysisAction(): Promise<UsageAnalysis> {
         };
     }
 }
-
-    

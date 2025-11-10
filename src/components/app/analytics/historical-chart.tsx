@@ -53,7 +53,7 @@ export function HistoricalChart({ period, data: chartData, loading }: Historical
   }
   
   const maxUsage = Math.max(...chartData.map(d => d.usage));
-  const yAxisDomain = [0, Math.ceil(maxUsage / 100) * 100 || 100];
+  const yAxisDomain = [0, Math.ceil(maxUsage / 10) * 10 || 10];
 
 
   return (
