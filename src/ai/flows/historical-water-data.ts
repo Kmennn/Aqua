@@ -436,3 +436,5 @@ function getWeekTotal(allLogs: Record<string, any>, endDate: Date, offsetDays: n
 }
 
     
+
+    
