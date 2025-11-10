@@ -121,13 +121,8 @@ export const getWaterUsageStats = ai.defineFlow(
         if (yesterdayLastVolume !== null && dayBeforeYesterdayLastVolume !== null) {
             yesterdayUsage = yesterdayLastVolume - dayBeforeYesterdayLastVolume;
             console.log(`✅ Yesterday’s Usage: ${yesterdayUsage.toFixed(1)} L`);
-        } else if (yesterdayLastVolume !== null && dayBeforeYesterdayLastVolume === null) {
-            // Cannot calculate net usage, but we have a reading for yesterday.
-            // Let's consider this an edge case where we show yesterday's total reading.
-            console.log("⚠️ No data for day before yesterday to calculate net usage.");
-            yesterdayUsage = null; // Can't calculate net, so report as unavailable.
         } else {
-            console.log("⚠️ No data for yesterday");
+            console.log("⚠️ No data for yesterday or day before to calculate net usage.");
         }
 
 
@@ -233,22 +228,22 @@ export const getUsageAnalysis = ai.defineFlow(
 function getLastVolumeForDay(dayLog: Record<string, any>): number | null {
     if (!dayLog || typeof dayLog !== 'object') return null;
 
+    // Check for new nested structure first
     const timeRegex = /^\d{2}-\d{2}-\d{2}$/;
     const sortedTimes = Object.keys(dayLog).filter(t => timeRegex.test(t)).sort((a,b) => b.localeCompare(a)); // sort descending
     
-    if (sortedTimes.length === 0) return null;
-
-    const lastReading = dayLog[sortedTimes[0]];
-    if (lastReading && typeof lastReading.TotalVolume === 'number') {
-        return lastReading.TotalVolume;
+    if (sortedTimes.length > 0) {
+        for (const time of sortedTimes) {
+            const reading = dayLog[time];
+            if (reading && typeof reading.TotalVolume === 'number') {
+                return reading.TotalVolume;
+            }
+        }
     }
     
-    // Fallback in case the latest time key has no TotalVolume
-    for (const time of sortedTimes) {
-        const reading = dayLog[time];
-        if (reading && typeof reading.TotalVolume === 'number') {
-            return reading.TotalVolume;
-        }
+    // Fallback to old flat structure
+    if (typeof dayLog.TotalVolume === 'number') {
+        return dayLog.TotalVolume;
     }
 
     return null;
@@ -260,7 +255,9 @@ function getDailyData(allLogs: Record<string, any>, now: Date): HistoricalData[]
   if (!todayLog || typeof todayLog !== 'object') {
     return [];
   }
-
+  
+  // This logic is complex for flat vs nested. We'll simplify for now.
+  // The current logic primarily supports the nested structure for hourly breakdown.
   const prevDateString = format(subDays(now, 1), 'yyyy-MM-dd');
   let prevHourVolume = getLastVolumeForDay(allLogs[prevDateString]);
   if(prevHourVolume === null) return []; // Cannot calculate hourly usage without previous day's baseline
@@ -269,21 +266,22 @@ function getDailyData(allLogs: Record<string, any>, now: Date): HistoricalData[]
   const timeRegex = /^\d{2}-\d{2}-\d{2}$/;
   const sortedTimes = Object.keys(todayLog).filter(t => timeRegex.test(t)).sort();
 
-  for(let i = 0; i < sortedTimes.length; i++) {
-      const timeKey = sortedTimes[i];
-      const reading = todayLog[timeKey];
-      if(reading && typeof reading.TotalVolume === 'number') {
-          const currentHourVolume = reading.TotalVolume;
-          const diff = currentHourVolume - prevHourVolume;
+  if (sortedTimes.length > 0) {
+      for(let i = 0; i < sortedTimes.length; i++) {
+          const timeKey = sortedTimes[i];
+          const reading = todayLog[timeKey];
+          if(reading && typeof reading.TotalVolume === 'number') {
+              const currentHourVolume = reading.TotalVolume;
+              const diff = currentHourVolume - prevHourVolume;
 
-          hourlyDiffs.push({
-            name: timeKey.substring(0, 5).replace('-', ':'),
-            usage: parseFloat(diff.toFixed(2)) >= 0 ? parseFloat(diff.toFixed(2)) : 0
-          });
-          prevHourVolume = currentHourVolume;
+              hourlyDiffs.push({
+                name: timeKey.substring(0, 5).replace('-', ':'),
+                usage: parseFloat(diff.toFixed(2)) >= 0 ? parseFloat(diff.toFixed(2)) : 0
+              });
+              prevHourVolume = currentHourVolume;
+          }
       }
   }
-
 
   return hourlyDiffs;
 }
@@ -359,18 +357,20 @@ function getHourlyUsageForDay(dayLog: Record<string, any>, baselineVolume: numbe
 
     let lastVolume: number | null = baselineVolume;
 
-    for (const timeKey of sortedTimes) {
-        const reading = dayLog[timeKey];
-        if (reading && typeof reading.TotalVolume === 'number') {
-            const currentVolume = reading.TotalVolume;
-            if(lastVolume !== null) {
-                let usage = currentVolume - lastVolume;
-                if (usage < 0) usage = 0; 
-                
-                const hour = parseInt(timeKey.substring(0, 2), 10);
-                hourlyTotals[hour] = (hourlyTotals[hour] || 0) + usage;
+    if (sortedTimes.length > 0) {
+        for (const timeKey of sortedTimes) {
+            const reading = dayLog[timeKey];
+            if (reading && typeof reading.TotalVolume === 'number') {
+                const currentVolume = reading.TotalVolume;
+                if(lastVolume !== null) {
+                    let usage = currentVolume - lastVolume;
+                    if (usage < 0) usage = 0; 
+                    
+                    const hour = parseInt(timeKey.substring(0, 2), 10);
+                    hourlyTotals[hour] = (hourlyTotals[hour] || 0) + usage;
+                }
+                lastVolume = currentVolume;
             }
-            lastVolume = currentVolume;
         }
     }
     return hourlyTotals;
@@ -421,5 +421,3 @@ function getWeekTotal(allLogs: Record<string, any>, endDate: Date, offsetDays: n
     }
     return total;
 }
-
-    
