@@ -266,85 +266,69 @@ function getDailyData(allLogs: Record<string, any>, now: Date): HistoricalData[]
   return result;
 }
 
-function getWeeklyData(allLogs: Record<string, any>, now: Date): HistoricalData[] {
-  const weekDays = eachDayOfInterval({
-    start: subDays(now, 6),
-    end: now,
-  });
+function getDailyUsagesMap(allLogs: Record<string, any>): Record<string, number> {
+    const dailyUsages: Record<string, number> = {};
+    const sortedDateKeys = Object.keys(allLogs).filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)).sort();
 
-  return weekDays.map(day => {
-    const dateString = format(day, 'yyyy-MM-dd');
-    const prevDateString = format(subDays(day, 1), 'yyyy-MM-dd');
-
-    const lastVolDay = getLastVolumeForDay(allLogs[dateString]);
-    const lastVolPrevDay = getLastVolumeForDay(allLogs[prevDateString]);
-
-    let dailyTotal = 0;
-    if (lastVolDay !== null && lastVolPrevDay !== null) {
-        const usage = lastVolDay - lastVolPrevDay;
-        if(usage >= 0) dailyTotal = usage;
-    } else if (lastVolDay !== null) {
-        // Fallback for first day of data in range. Cannot calculate net, so show 0.
-        // If we showed lastVolDay, it would be a huge cumulative spike.
-        dailyTotal = 0; 
+    for (const dateStr of sortedDateKeys) {
+        const prevDateString = format(subDays(parseISO(dateStr), 1), 'yyyy-MM-dd');
+        
+        const lastVolDay = getLastVolumeForDay(allLogs[dateStr]);
+        const lastVolPrevDay = getLastVolumeForDay(allLogs[prevDateString]);
+        
+        if (lastVolDay !== null && lastVolPrevDay !== null) {
+            const usage = lastVolDay - lastVolPrevDay;
+            if (usage >= 0) {
+                dailyUsages[dateStr] = usage;
+            }
+        } else if (lastVolDay !== null) {
+            // This is the first day with data, net usage cannot be calculated.
+            // Treat as 0 to avoid a large spike.
+            dailyUsages[dateStr] = 0;
+        }
     }
+    return dailyUsages;
+}
+
+function getWeeklyData(allLogs: Record<string, any>, now: Date): HistoricalData[] {
+    const weekDays = eachDayOfInterval({
+        start: subDays(now, 6),
+        end: now,
+    });
     
-    return {
-      name: format(day, 'EEE'),
-      usage: parseFloat(dailyTotal.toFixed(1)),
-    };
-  });
+    const dailyUsages = getDailyUsagesMap(allLogs);
+
+    return weekDays.map(day => {
+        const dateString = format(day, 'yyyy-MM-dd');
+        const usage = dailyUsages[dateString] || 0; // Default to 0 if no usage was calculated
+        
+        return {
+            name: format(day, 'EEE'),
+            usage: parseFloat(usage.toFixed(1)),
+        };
+    });
 }
 
 function getMonthlyData(allLogs: Record<string, any>, now: Date): HistoricalData[] {
-  const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const currentYear = getYear(now);
-  const monthlyTotals: number[] = Array(12).fill(0);
-  
-  const sortedDateKeys = Object.keys(allLogs).filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)).sort();
-  const dailyUsages: Record<string, number> = {};
+    const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const currentYear = getYear(now);
+    const monthlyTotals: number[] = Array(12).fill(0);
+    
+    const dailyUsages = getDailyUsagesMap(allLogs);
 
-  for(const dateStr of sortedDateKeys) {
-      const prevDateString = format(subDays(parseISO(dateStr), 1), 'yyyy-MM-dd');
-      const lastVolDay = getLastVolume_safe(allLogs[dateStr]);
-      const prevDayLastVol = getLastVolume_safe(allLogs[prevDateString]);
-      if(lastVolDay !== null && prevDayLastVol !== null) {
-        const usage = lastVolDay - prevDayLastVol;
-        if(usage >= 0) dailyUsages[dateStr] = usage;
-      } else if (lastVolDay !== null) {
-        // Fallback for the very first day of data ever recorded.
-        // The net usage for this day cannot be calculated against a previous day.
-        // We can either assume it's the total for that day or, safer, treat it as 0 for this chart.
-        dailyUsages[dateStr] = 0;
-      }
-  }
-
-  for(const dateStr in dailyUsages) {
-      const date = parseISO(dateStr);
-      if(getYear(date) === currentYear) {
-          monthlyTotals[date.getMonth()] += dailyUsages[dateStr];
-      }
-  }
-
-
-  return monthNames.map((name, index) => ({
-    name: name,
-    usage: parseFloat(monthlyTotals[index].toFixed(1)),
-  }));
-}
-
-// A new safe helper to avoid conflicts
-function getLastVolume_safe(dayLog: Record<string, any>): number | null {
-    if (!dayLog || typeof dayLog !== 'object') return null;
-    const timeRegex = /^\d{2}-\d{2}-\d{2}$/;
-    const sortedTimes = Object.keys(dayLog).filter(t => timeRegex.test(t)).sort((a,b) => b.localeCompare(a));
-    if (sortedTimes.length > 0) {
-        const reading = dayLog[sortedTimes[0]];
-        if (reading && typeof reading.TotalVolume === 'number') return reading.TotalVolume;
+    for (const dateStr in dailyUsages) {
+        const date = parseISO(dateStr);
+        if (getYear(date) === currentYear) {
+            monthlyTotals[date.getMonth()] += dailyUsages[dateStr];
+        }
     }
-    if (typeof dayLog.TotalVolume === 'number') return dayLog.TotalVolume;
-    return null;
+
+    return monthNames.map((name, index) => ({
+        name: name,
+        usage: parseFloat(monthlyTotals[index].toFixed(1)),
+    }));
 }
+
 
 function getHourlyUsageForDay(dayLog: Record<string, any>, baselineVolume: number | null): Record<number, number> {
     const hourlyTotals: Record<number, number> = {};
@@ -408,22 +392,14 @@ function findPeak(hourlyUsage: Record<number, number>, startHour: number, endHou
 
 function getWeekTotal(allLogs: Record<string, any>, endDate: Date, offsetDays: number): number {
     let total = 0;
+    const dailyUsages = getDailyUsagesMap(allLogs);
+    
     for (let i = 0; i < 7; i++) {
         const day = subDays(endDate, i + offsetDays);
         const dayKey = format(day, 'yyyy-MM-dd');
-        const prevDayKey = format(subDays(day, 1), 'yyyy-MM-dd');
-        
-        const dayLastVol = getLastVolume_safe(allLogs[dayKey]);
-        const prevDayLastVol = getLastVolume_safe(allLogs[prevDayKey]);
-
-        if (dayLastVol !== null && prevDayLastVol !== null) {
-            const dailyUsage = dayLastVol - prevDayLastVol;
-            if (dailyUsage >= 0) total += dailyUsage;
-        } else if (dayLastVol !== null) {
-            // Can't calculate net usage, so we shouldn't add the cumulative total.
-            // This case happens on the first day of data.
-            total += 0;
-        }
+        total += dailyUsages[dayKey] || 0;
     }
     return total;
 }
+
+    
