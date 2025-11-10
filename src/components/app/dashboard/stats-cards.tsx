@@ -14,7 +14,7 @@ type Stat = {
 
 interface StatsCardsProps {
   stats: {
-    yesterday: number;
+    yesterday: number | null;
     weeklyAverage: number;
     monthlyTotal: number;
   }
@@ -25,8 +25,8 @@ export default function StatsCards({ stats }: StatsCardsProps) {
   const displayStats: Stat[] = [
     {
       title: "Yesterday's Usage",
-      value: stats.yesterday.toFixed(1),
-      unit: 'L',
+      value: stats.yesterday !== null ? stats.yesterday.toFixed(1) : 'No data available',
+      unit: stats.yesterday !== null ? 'L' : '',
     },
     {
       title: 'Weekly Average',
@@ -55,9 +55,9 @@ export default function StatsCards({ stats }: StatsCardsProps) {
           <CardContent>
             <div className="text-3xl font-bold">
               {stat.value}
-              <span className="text-xl font-normal text-muted-foreground ml-1">
+              {stat.unit && <span className="text-xl font-normal text-muted-foreground ml-1">
                 {stat.unit}
-              </span>
+              </span>}
             </div>
             <p className="text-xs text-muted-foreground h-4">
               {/* Placeholder for future comparison text */}

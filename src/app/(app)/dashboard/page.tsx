@@ -11,7 +11,7 @@ import StatsCards from '@/components/app/dashboard/stats-cards';
 import UsageLimitCard from '@/components/app/dashboard/usage-limit-card';
 import RecentAlertsCard from '@/components/app/dashboard/recent-alerts-card';
 import { useState, useEffect } from 'react';
-import { ref, onValue } from 'firebase/database';
+import { ref, onValue, get } from 'firebase/database';
 import { useDatabase } from '@/firebase/provider';
 import { waterDataService } from '@/lib/data';
 import { getWaterUsageStatsAction } from '@/lib/actions';
@@ -20,7 +20,11 @@ export default function DashboardPage() {
   const database = useDatabase();
   const [totalLiters, setTotalLiters] = useState(0);
   const [flowRate, setFlowRate] = useState(0);
-  const [usageStats, setUsageStats] = useState({
+  const [usageStats, setUsageStats] = useState<{
+    yesterday: number | null;
+    weeklyAverage: number;
+    monthlyTotal: number;
+  }>({
     yesterday: 0,
     weeklyAverage: 0,
     monthlyTotal: 0,
@@ -33,7 +37,9 @@ export default function DashboardPage() {
     if (!database) return;
 
     const flowRateRef = ref(database, 'FlowSensor/FlowRate');
-    const totalLitersRef = ref(database, 'FlowSensor/TotalVolume');
+    const today = new Date();
+    const todayKey = today.toISOString().split('T')[0];
+    const totalLitersRef = ref(database, `FlowLogs/${todayKey}/TotalVolume`);
 
     const unsubscribeFlowRate = onValue(flowRateRef, (snapshot) => {
         const newFlowRate = snapshot.val();
@@ -50,13 +56,28 @@ export default function DashboardPage() {
     });
 
     const fetchStats = async () => {
-      const stats = await getWaterUsageStatsAction();
-      setUsageStats(stats);
+      // Fetch yesterday's usage directly as requested
+      const yesterday = new Date();
+      yesterday.setDate(yesterday.getDate() - 1);
+      const formattedYesterday = yesterday.toISOString().split('T')[0];
+      const yesterdayRef = ref(database, `FlowLogs/${formattedYesterday}/TotalVolume`);
+      
+      const yesterdaySnapshot = await get(yesterdayRef);
+      const yesterdayUsage = yesterdaySnapshot.exists() ? yesterdaySnapshot.val() : null;
+
+      // Fetch weekly and monthly stats from server action
+      const otherStats = await getWaterUsageStatsAction();
+
+      setUsageStats({
+        yesterday: yesterdayUsage,
+        weeklyAverage: otherStats.weeklyAverage,
+        monthlyTotal: otherStats.monthlyTotal,
+      });
     };
 
     fetchStats();
 
-    // Re-fetch historical stats periodically (e.g., every hour) or on a trigger
+    // Re-fetch historical stats periodically
     const intervalId = setInterval(fetchStats, 3600000); 
 
     return () => {
