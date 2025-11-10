@@ -2,8 +2,8 @@
 'use client';
 
 import {
-  Area,
-  AreaChart,
+  Bar,
+  BarChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -55,23 +55,15 @@ export function HistoricalChart({ period, data: chartData, loading }: Historical
   const maxUsage = Math.max(...chartData.map(d => d.usage));
   const yAxisDomain = [0, Math.ceil(maxUsage / 10) * 10 || 10];
   
-  const chartWidth = period === 'Day' ? Math.max(100, chartData.length * 50) : 100;
-
   return (
       <div className="h-[500px] w-full overflow-x-auto">
         <ChartContainer config={chartConfig} className="w-full h-full min-w-[600px]">
-          <ResponsiveContainer width={`${chartWidth}%`} height="100%">
-            <AreaChart 
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart 
                 data={chartData} 
                 margin={{ top: 20, right: 30, left: 20, bottom: 40 }}
                 accessibilityLayer
             >
-              <defs>
-                <linearGradient id="colorUsage" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="hsl(var(--chart-1))" stopOpacity={0.8}/>
-                  <stop offset="95%" stopColor="hsl(var(--chart-1))" stopOpacity={0.1}/>
-                </linearGradient>
-              </defs>
               <CartesianGrid strokeDasharray="3 3" vertical={false} />
               <XAxis
                 dataKey="name"
@@ -80,7 +72,7 @@ export function HistoricalChart({ period, data: chartData, loading }: Historical
                 axisLine={false}
                 stroke="hsl(var(--muted-foreground))"
                 fontSize={12}
-                interval={period === 'Day' ? 'preserveStartEnd' : 0}
+                interval={0}
                 angle={period === 'Day' ? -45 : 0}
                 textAnchor={period === 'Day' ? 'end' : 'middle'}
                 height={period === 'Day' ? 60 : 30}
@@ -95,12 +87,12 @@ export function HistoricalChart({ period, data: chartData, loading }: Historical
                 domain={yAxisDomain}
               />
               <Tooltip
-                cursor={{ stroke: 'hsl(var(--chart-1))', strokeWidth: 1, strokeDasharray: '3 3' }}
+                cursor={{ fill: 'hsla(var(--muted), 0.5)' }}
                 content={<ChartTooltipContent indicator='dot' />}
               />
               <Legend content={<ChartLegendContent verticalAlign='top' align='center' />} />
-              <Area type="monotone" dataKey="usage" stroke="hsl(var(--chart-1))" strokeWidth={2} fillOpacity={1} fill="url(#colorUsage)" />
-            </AreaChart>
+              <Bar dataKey="usage" fill="hsl(var(--chart-1))" radius={[4, 4, 0, 0]} />
+            </BarChart>
           </ResponsiveContainer>
         </ChartContainer>
       </div>
