@@ -5,6 +5,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import type { WaterUsageStats } from '@/ai/flows/historical-water-data';
 
 type Stat = {
   title: string;
@@ -13,11 +14,7 @@ type Stat = {
 };
 
 interface StatsCardsProps {
-  stats: {
-    yesterday: number | null;
-    weeklyAverage: number;
-    monthlyTotal: number;
-  }
+  stats: WaterUsageStats
 }
 
 export default function StatsCards({ stats }: StatsCardsProps) {
@@ -30,13 +27,13 @@ export default function StatsCards({ stats }: StatsCardsProps) {
     },
     {
       title: 'Weekly Average',
-      value: stats.weeklyAverage.toFixed(1),
-      unit: 'L',
+      value: stats.weeklyAverage !== null ? stats.weeklyAverage.toFixed(1) : 'No data available',
+      unit: stats.weeklyAverage !== null ? 'L' : '',
     },
     {
       title: 'Monthly Total',
-      value: stats.monthlyTotal.toFixed(1),
-      unit: 'L',
+      value: stats.monthlyTotal !== null ? stats.monthlyTotal.toFixed(1) : 'No data available',
+      unit: stats.monthlyTotal !== null ? 'L' : '',
     },
   ];
 
@@ -68,3 +65,5 @@ export default function StatsCards({ stats }: StatsCardsProps) {
     </>
   );
 }
+
+    

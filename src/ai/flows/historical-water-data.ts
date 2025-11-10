@@ -13,11 +13,13 @@ import { z } from 'zod';
 import { initializeApp } from 'firebase/app';
 import { getDatabase, ref, get } from 'firebase/database';
 import { firebaseConfig } from '@/firebase/config';
-import { format, subDays, eachDayOfInterval, getYear, startOfDay, endOfDay, isWithinInterval } from 'date-fns';
+import { format, subDays, eachDayOfInterval, getYear, startOfDay, endOfDay, isWithinInterval, parseISO } from 'date-fns';
 
 // Initialize Firebase for the flow
 const firebaseApp = initializeApp(firebaseConfig, 'historical-data-flow');
 const db = getDatabase(firebaseApp);
+
+const getLocalTime = (tz = "Asia/Kolkata") => new Date(new Date().toLocaleString("en-US", { timeZone: tz }));
 
 // --- Type Definitions ---
 const PeriodSchema = z.enum(['Day', 'Week', 'Month']);
@@ -34,9 +36,10 @@ const GetHistoricalWaterDataInput = z.object({
 });
 
 const WaterUsageStatsSchema = z.object({
-    yesterday: z.number(),
-    weeklyAverage: z.number(),
-    monthlyTotal: z.number(),
+    today: z.number().nullable(),
+    yesterday: z.number().nullable(),
+    weeklyAverage: z.number().nullable(),
+    monthlyTotal: z.number().nullable(),
 });
 export type WaterUsageStats = z.infer<typeof WaterUsageStatsSchema>;
 
@@ -63,16 +66,12 @@ export const getHistoricalWaterData = ai.defineFlow(
     outputSchema: z.array(HistoricalDataSchema),
   },
   async ({ period }) => {
-    const flowLogsRef = ref(db, 'FlowLogs');
-    const snapshot = await get(flowLogsRef);
+    const snapshot = await get(ref(db, 'FlowLogs'));
     if (!snapshot.exists()) {
-      console.log("Flow 'getHistoricalWaterData': No 'FlowLogs' data found in database.");
       return [];
     }
-
     const allLogs: Record<string, any> = snapshot.val();
-    console.log("Retrieved FlowLogs data from Firebase:", JSON.stringify(allLogs, null, 2));
-    const now = new Date();
+    const now = getLocalTime();
 
     switch (period) {
       case 'Day':
@@ -93,44 +92,76 @@ export const getWaterUsageStats = ai.defineFlow(
         outputSchema: WaterUsageStatsSchema,
     },
     async () => {
-        const flowLogsRef = ref(db, 'FlowLogs');
-        const snapshot = await get(flowLogsRef);
+        const snapshot = await get(ref(db, 'FlowLogs'));
         if (!snapshot.exists()) {
-            return { yesterday: 0, weeklyAverage: 0, monthlyTotal: 0 };
+            return { today: null, yesterday: null, weeklyAverage: null, monthlyTotal: null };
         }
         const allLogs: Record<string, any> = snapshot.val();
-        const now = new Date();
+        const now = getLocalTime();
 
-        const yesterdayStr = format(subDays(now, 1), 'yyyy-MM-dd');
-        const yesterdayUsage = calculateTotalDayUsage(allLogs[yesterdayStr]);
+        // Today's Usage
+        const todayKey = format(now, 'yyyy-MM-dd');
+        const todayLastVolume = getLastVolumeForDay(allLogs[todayKey]);
         
+        // Yesterday's Usage
+        const yesterdayKey = format(subDays(now, 1), 'yyyy-MM-dd');
+        const dayBeforeYesterdayKey = format(subDays(now, 2), 'yyyy-MM-dd');
+        const yesterdayLastVolume = getLastVolumeForDay(allLogs[yesterdayKey]);
+        const dayBeforeYesterdayLastVolume = getLastVolumeForDay(allLogs[dayBeforeYesterdayKey]);
+
+        let yesterdayUsage = null;
+        if (yesterdayLastVolume !== null && dayBeforeYesterdayLastVolume !== null) {
+            yesterdayUsage = yesterdayLastVolume - dayBeforeYesterdayLastVolume;
+        }
+
+        // Weekly Average
         let weeklyTotal = 0;
         let daysWithData = 0;
         for (let i = 0; i < 7; i++) {
-            const dayStr = format(subDays(now, i), 'yyyy-MM-dd');
-            if(allLogs[dayStr]){
-                const dailyTotal = calculateTotalDayUsage(allLogs[dayStr]);
-                if (dailyTotal > 0) {
-                    weeklyTotal += dailyTotal;
-                    daysWithData++;
+            const day = subDays(now, i);
+            const dayKey = format(day, 'yyyy-MM-dd');
+            const prevDayKey = format(subDays(day, 1), 'yyyy-MM-dd');
+            
+            const dayLastVol = getLastVolumeForDay(allLogs[dayKey]);
+            const prevDayLastVol = getLastVolumeForDay(allLogs[prevDayKey]);
+
+            if (dayLastVol !== null && prevDayLastVol !== null) {
+                const dailyUsage = dayLastVol - prevDayLastVol;
+                if (dailyUsage >= 0) {
+                   weeklyTotal += dailyUsage;
+                   daysWithData++;
                 }
             }
         }
-        const weeklyAverage = daysWithData > 0 ? weeklyTotal / daysWithData : 0;
+        const weeklyAverage = daysWithData > 0 ? weeklyTotal / daysWithData : null;
         
+        // Monthly Total
         let monthlyTotal = 0;
-        const currentMonthStr = format(now, 'yyyy-MM');
-        for (const dateStr in allLogs) {
-             const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
-             if (dateRegex.test(dateStr) && dateStr.startsWith(currentMonthStr)) {
-                monthlyTotal += calculateTotalDayUsage(allLogs[dateStr]);
-             }
+        const currentMonth = now.getMonth();
+        const currentYear = now.getFullYear();
+        
+        const dateKeys = Object.keys(allLogs).sort();
+        for (const dayKey of dateKeys) {
+            const date = parseISO(dayKey);
+            if (date.getFullYear() === currentYear && date.getMonth() === currentMonth) {
+                const prevDayKey = format(subDays(date, 1), 'yyyy-MM-dd');
+                const dayLastVol = getLastVolumeForDay(allLogs[dayKey]);
+                const prevDayLastVol = getLastVolumeForDay(allLogs[prevDayKey]);
+
+                 if (dayLastVol !== null && prevDayLastVol !== null) {
+                    const dailyUsage = dayLastVol - prevDayLastVol;
+                    if(dailyUsage >= 0) {
+                        monthlyTotal += dailyUsage;
+                    }
+                }
+            }
         }
         
         return {
-            yesterday: parseFloat(yesterdayUsage.toFixed(1)),
-            weeklyAverage: parseFloat(weeklyAverage.toFixed(1)),
-            monthlyTotal: parseFloat(monthlyTotal.toFixed(1)),
+            today: todayLastVolume !== null ? parseFloat(todayLastVolume.toFixed(1)) : null,
+            yesterday: yesterdayUsage !== null ? parseFloat(yesterdayUsage.toFixed(1)) : null,
+            weeklyAverage: weeklyAverage !== null ? parseFloat(weeklyAverage.toFixed(1)) : null,
+            monthlyTotal: monthlyTotal > 0 ? parseFloat(monthlyTotal.toFixed(1)) : null,
         };
     }
 );
@@ -141,14 +172,13 @@ export const getUsageAnalysis = ai.defineFlow(
         outputSchema: UsageAnalysisSchema
     },
     async () => {
-        const flowLogsRef = ref(db, 'FlowLogs');
-        const snapshot = await get(flowLogsRef);
+        const snapshot = await get(ref(db, 'FlowLogs'));
         if (!snapshot.exists()) {
             return { morningPeak: null, eveningPeak: null, currentWeekTotal: 0, previousWeekTotal: 0 };
         }
 
         const allLogs: Record<string, any> = snapshot.val();
-        const now = new Date();
+        const now = getLocalTime();
 
         // Peak Usage
         const todayStr = format(now, 'yyyy-MM-dd');
@@ -172,69 +202,32 @@ export const getUsageAnalysis = ai.defineFlow(
 
 
 // --- Helper Functions ---
+function getLastVolumeForDay(dayLog: Record<string, any>): number | null {
+    if (!dayLog || typeof dayLog !== 'object') return null;
 
-function getDailyData(allLogs: Record<string, any>, now: Date): HistoricalData[] {
-  const todayStr = format(now, 'yyyy-MM-dd');
-  const todayLog = allLogs[todayStr];
-  if (!todayLog || typeof todayLog !== 'object') {
-    return [];
-  }
+    const timeRegex = /^\d{2}-\d{2}-\d{2}$/;
+    const sortedTimes = Object.keys(dayLog).filter(t => timeRegex.test(t)).sort((a,b) => b.localeCompare(a)); // sort descending
+    
+    if (sortedTimes.length === 0) return null;
 
-  const data: HistoricalData[] = [];
-  const timeRegex = /^\d{2}-\d{2}-\d{2}$/; // HH-mm-ss format
-  
-  const sortedTimes = Object.keys(todayLog).filter(t => timeRegex.test(t)).sort();
-  
-  let lastVolume = 0;
-  // Find the first valid reading to establish a baseline
-  for (const timeKey of sortedTimes) {
-      if (todayLog[timeKey] && typeof todayLog[timeKey].TotalVolume === 'number') {
-          lastVolume = todayLog[timeKey].TotalVolume;
-          break;
-      }
-  }
+    const lastReading = dayLog[sortedTimes[0]];
+    if (lastReading && typeof lastReading.TotalVolume === 'number') {
+        return lastReading.TotalVolume;
+    }
 
-
-  for (const timeKey of sortedTimes) {
-      const reading = todayLog[timeKey];
-      if (reading && typeof reading.TotalVolume === 'number') {
-        const currentVolume = reading.TotalVolume;
-        let usage = currentVolume - lastVolume;
-
-        console.log(`Time: ${timeKey} | Previous Volume: ${lastVolume.toFixed(2)}L | Current Volume: ${currentVolume.toFixed(2)}L | Difference: ${usage.toFixed(2)}L`);
-        
-        // Ignore resets or invalid readings
-        if (usage <= 0) { 
-            usage = 0; 
-        }
-
-        if (usage > 0) {
-          data.push({
-              name: timeKey.substring(0, 5).replace('-', ':'),
-              usage: parseFloat(usage.toFixed(2)),
-          });
-        }
-
-        lastVolume = currentVolume;
-      }
-  }
-
-  return data;
+    return null;
 }
 
 function calculateTotalDayUsage(dayLog: Record<string, any>): number {
-    if (!dayLog || typeof dayLog !== 'object') {
-        return 0;
-    }
+    if (!dayLog || typeof dayLog !== 'object') return 0;
+    
     const timeRegex = /^\d{2}-\d{2}-\d{2}$/;
     const sortedTimes = Object.keys(dayLog).filter(t => timeRegex.test(t)).sort();
 
-    if (sortedTimes.length < 2) {
-        return 0;
-    }
+    if (sortedTimes.length < 2) return 0;
 
-    let firstVolume = 0;
-    let lastVolume = 0;
+    let firstVolume: number | null = null;
+    let lastVolume: number | null = null;
 
     // Find the first valid TotalVolume
     for(const time of sortedTimes) {
@@ -253,11 +246,59 @@ function calculateTotalDayUsage(dayLog: Record<string, any>): number {
         }
     }
     
-    const totalUsage = lastVolume - firstVolume;
+    if (firstVolume === null || lastVolume === null) return 0;
 
+    const totalUsage = lastVolume - firstVolume;
     return totalUsage > 0 ? totalUsage : 0;
 }
 
+
+function getDailyData(allLogs: Record<string, any>, now: Date): HistoricalData[] {
+  const todayStr = format(now, 'yyyy-MM-dd');
+  const todayLog = allLogs[todayStr];
+  if (!todayLog || typeof todayLog !== 'object') {
+    return [];
+  }
+
+  const data: HistoricalData[] = [];
+  const timeRegex = /^\d{2}-\d{2}-\d{2}$/;
+  
+  const sortedTimes = Object.keys(todayLog).filter(t => timeRegex.test(t)).sort();
+  
+  let lastVolume: number | null = null;
+  // Find the first valid reading to establish a baseline
+  for (const timeKey of sortedTimes) {
+      if (todayLog[timeKey] && typeof todayLog[timeKey].TotalVolume === 'number') {
+          lastVolume = todayLog[timeKey].TotalVolume;
+          break;
+      }
+  }
+
+  if (lastVolume === null) return [];
+
+  for (const timeKey of sortedTimes) {
+      const reading = todayLog[timeKey];
+      if (reading && typeof reading.TotalVolume === 'number') {
+        const currentVolume = reading.TotalVolume;
+        let usage = currentVolume - lastVolume;
+        
+        if (usage < 0) { // Handle meter reset
+            usage = currentVolume;
+        }
+
+        if (usage > 0) {
+          data.push({
+              name: timeKey.substring(0, 5).replace('-', ':'),
+              usage: parseFloat(usage.toFixed(2)),
+          });
+        }
+
+        lastVolume = currentVolume;
+      }
+  }
+
+  return data;
+}
 
 function getWeeklyData(allLogs: Record<string, any>, now: Date): HistoricalData[] {
   const weekDays = eachDayOfInterval({
@@ -267,7 +308,16 @@ function getWeeklyData(allLogs: Record<string, any>, now: Date): HistoricalData[
 
   return weekDays.map(day => {
     const dateString = format(day, 'yyyy-MM-dd');
-    const dailyTotal = calculateTotalDayUsage(allLogs[dateString]);
+    const prevDateString = format(subDays(day, 1), 'yyyy-MM-dd');
+
+    const lastVolDay = getLastVolumeForDay(allLogs[dateString]);
+    const lastVolPrevDay = getLastVolumeForDay(allLogs[prevDateString]);
+
+    let dailyTotal = 0;
+    if (lastVolDay !== null && lastVolPrevDay !== null) {
+        const usage = lastVolDay - lastVolPrevDay;
+        if(usage >= 0) dailyTotal = usage;
+    }
     
     return {
       name: format(day, 'EEE dd MMM'),
@@ -280,19 +330,24 @@ function getMonthlyData(allLogs: Record<string, any>, now: Date): HistoricalData
   const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const currentYear = getYear(now);
   const monthlyTotals: number[] = Array(12).fill(0);
+  
+  const sortedDateKeys = Object.keys(allLogs).filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)).sort();
 
-  const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
+  for(const dateStr of sortedDateKeys) {
+      const date = parseISO(dateStr);
+      if (getYear(date) === currentYear) {
+        const prevDateString = format(subDays(date, 1), 'yyyy-MM-dd');
+        const lastVolDay = getLastVolumeForDay(allLogs[dateStr]);
+        const lastVolPrevDay = getLastVolumeForDay(allLogs[prevDateString]);
 
-  for (const dateStr in allLogs) {
-    if (dateRegex.test(dateStr)) {
-      const [year, month, day] = dateStr.split('-').map(Number);
-      if (year === currentYear) {
-        const dailyTotal = calculateTotalDayUsage(allLogs[dateStr]);
-        if (dailyTotal > 0) {
-          monthlyTotals[month - 1] += dailyTotal;
+        let dailyTotal = 0;
+        if(lastVolDay !== null && lastVolPrevDay !== null) {
+            const usage = lastVolDay - lastVolPrevDay;
+            if (usage >= 0) dailyTotal = usage;
         }
+
+        monthlyTotals[date.getMonth()] += dailyTotal;
       }
-    }
   }
 
   return monthNames.map((name, index) => ({
@@ -311,8 +366,7 @@ function getHourlyUsageForDay(dayLog: Record<string, any>): Record<number, numbe
     const timeRegex = /^\d{2}-\d{2}-\d{2}$/;
     const sortedTimes = Object.keys(dayLog).filter(t => timeRegex.test(t)).sort();
 
-    let lastVolume = 0;
-    // Establish a baseline from the first valid reading
+    let lastVolume: number | null = null;
     for (const timeKey of sortedTimes) {
       if (dayLog[timeKey] && typeof dayLog[timeKey].TotalVolume === 'number') {
         lastVolume = dayLog[timeKey].TotalVolume;
@@ -320,12 +374,14 @@ function getHourlyUsageForDay(dayLog: Record<string, any>): Record<number, numbe
       }
     }
 
+    if (lastVolume === null) return hourlyTotals;
+
     for (const timeKey of sortedTimes) {
         const reading = dayLog[timeKey];
         if (reading && typeof reading.TotalVolume === 'number') {
             const currentVolume = reading.TotalVolume;
             let usage = currentVolume - lastVolume;
-            if (usage <= 0) usage = 0;
+            if (usage < 0) usage = currentVolume; // Handle meter resets
             
             if (usage > 0) {
               const hour = parseInt(timeKey.substring(0, 2), 10);
@@ -362,24 +418,21 @@ function findPeak(hourlyUsage: Record<number, number>, startHour: number, endHou
 }
 
 function getWeekTotal(allLogs: Record<string, any>, endDate: Date, offsetDays: number): number {
-    const startDate = subDays(endDate, 6 + offsetDays);
-    const targetEndDate = subDays(endDate, offsetDays);
-    
-    const interval = {
-        start: startOfDay(startDate),
-        end: endOfDay(targetEndDate)
-    };
-
     let total = 0;
-    const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
-    for (const dateStr in allLogs) {
-        if(dateRegex.test(dateStr)) {
-            const [year, month, day] = dateStr.split('-').map(Number);
-            const entryDate = new Date(year, month - 1, day);
-            if (isWithinInterval(entryDate, interval)) {
-                total += calculateTotalDayUsage(allLogs[dateStr]);
-            }
+    for (let i = 0; i < 7; i++) {
+        const day = subDays(endDate, i + offsetDays);
+        const dayKey = format(day, 'yyyy-MM-dd');
+        const prevDayKey = format(subDays(day, 1), 'yyyy-MM-dd');
+        
+        const dayLastVol = getLastVolumeForDay(allLogs[dayKey]);
+        const prevDayLastVol = getLastVolumeForDay(allLogs[prevDayKey]);
+
+        if (dayLastVol !== null && prevDayLastVol !== null) {
+            const dailyUsage = dayLastVol - prevDayLastVol;
+            if (dailyUsage >= 0) total += dailyUsage;
         }
     }
     return total;
 }
+
+    
