@@ -1,3 +1,4 @@
+
 'use client';
 
 import {
@@ -35,20 +36,23 @@ export default function DashboardPage() {
   useEffect(() => {
     if (!database) return;
 
-    // --- Date Calculations with Timezone Offset ---
+    // --- Date Calculations with specified Timezone ---
     const now = new Date();
-    // Adjust for local timezone to get the correct date string
-    const offsetDate = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
-    const todayKey = offsetDate.toISOString().split('T')[0];
+    const today = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+    const todayKey = today.toISOString().split('T')[0];
 
-    const yesterdayDate = new Date(offsetDate);
+    const yesterdayDate = new Date(today);
     yesterdayDate.setDate(yesterdayDate.getDate() - 1);
     const yesterdayKey = yesterdayDate.toISOString().split('T')[0];
     
+    // Debugging logs to verify paths
+    console.log("Today path:", `/FlowLogs/${todayKey}/TotalVolume`);
+    console.log("Yesterday path:", `/FlowLogs/${yesterdayKey}/TotalVolume`);
+
     // --- Refs to specific database nodes ---
     const flowRateRef = ref(database, 'FlowSensor/FlowRate');
-    const todayLitersRef = ref(database, `FlowLogs/${todayKey}/TotalVolume`);
-    const yesterdayLitersRef = ref(database, `FlowLogs/${yesterdayKey}/TotalVolume`);
+    const todayLitersRef = ref(database, `/FlowLogs/${todayKey}/TotalVolume`);
+    const yesterdayLitersRef = ref(database, `/FlowLogs/${yesterdayKey}/TotalVolume`);
 
     // --- Firebase Listeners and Fetches ---
     const unsubscribeFlowRate = onValue(flowRateRef, (snapshot) => {
