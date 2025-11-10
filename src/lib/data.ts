@@ -48,7 +48,7 @@ if (typeof window !== 'undefined') {
 }
 
 
-let userSettings: UserSettings = {
+const defaultUserSettings: UserSettings = {
   dailyLimit: 250, // Liters
   monthlyLimit: 7500, // Liters
   householdSize: 4,
@@ -58,6 +58,16 @@ let userSettings: UserSettings = {
   },
   smartMeterStatus: 'Online',
 };
+
+let userSettings: UserSettings = { ...defaultUserSettings };
+
+if (typeof window !== 'undefined') {
+    const storedSettings = localStorage.getItem('userSettings');
+    if (storedSettings) {
+        userSettings = JSON.parse(storedSettings);
+    }
+}
+
 
 // --- Alerts ---
 const getAlerts = (todayConsumption: number, isLeak: boolean): Alert[] => {
@@ -116,6 +126,9 @@ export const waterDataService = {
   getUserSettings: (): UserSettings => userSettings,
   updateUserSettings: (newSettings: UserSettings) => {
     userSettings = newSettings;
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('userSettings', JSON.stringify(userSettings));
+    }
     emit('settingsUpdated');
   },
   getAlerts: getAlerts,
