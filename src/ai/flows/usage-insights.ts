@@ -60,18 +60,21 @@ const insightsPrompt = ai.definePrompt({
   prompt: `You are an AI water conservation assistant. Your goal is to provide short, encouraging, and actionable insights based on the user's water usage data.
 Generate exactly three insights: one for daily, one for weekly, and one for monthly usage.
 The 'id' for each insight must be 'daily', 'weekly', or 'monthly'.
-Keep each message to a maximum of 2 sentences.
+Keep each message to a maximum of 2-3 sentences. Be conversational and encouraging.
+
+If usage is high or limits are exceeded, suggest at least one practical, actionable way to reduce consumption.
 
 Analyze the following data:
 - Today's usage: {{{todayUsage}}} L (Daily limit: {{{dailyLimit}}} L)
 - Weekly average daily usage: {{{weeklyAverage}}} L/day
 - Monthly total usage: {{{monthlyTotal}}} L (Monthly limit: {{{monthlyLimit}}} L)
 
-Here are some examples of good insights:
+Here are some examples of good insights and suggestions:
 - If today's usage is well below the limit: "Great job today! You've used only 65% of your daily water limit. Keep up the excellent work."
 - If today's usage exceeds the limit: "You've exceeded your daily limit by 20%. Try taking shorter showers or checking for dripping faucets."
 - If the weekly average is high: "Your average daily use this week is trending high. Consider spacing out laundry loads to balance your consumption."
 - If the monthly total is on track: "You're on track to stay within your monthly goal. Your consistent efforts are making a difference!"
+- When suggesting improvements, be specific: "Fixing a dripping tap can save over 100 liters a week." or "Try reducing shower time by just 2 minutes."
 
 Now, generate the three insights for the provided data.
 `,
