@@ -53,7 +53,7 @@ export default function StatsCards({ stats }: StatsCardsProps) {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="text-3xl font-bold">
+            <div className={`font-bold ${stat.value === 'No data available' ? 'text-lg' : 'text-3xl'}`}>
               {stat.value}
               {stat.unit && <span className="text-xl font-normal text-muted-foreground ml-1">
                 {stat.unit}

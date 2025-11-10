@@ -1,4 +1,3 @@
-
 'use client';
 
 import {
@@ -18,14 +17,14 @@ import { getWaterUsageStatsAction } from '@/lib/actions';
 
 export default function DashboardPage() {
   const database = useDatabase();
-  const [totalLiters, setTotalLiters] = useState(0);
+  const [totalLiters, setTotalLiters] = useState<number | null>(null);
   const [flowRate, setFlowRate] = useState(0);
   const [usageStats, setUsageStats] = useState<{
     yesterday: number | null;
     weeklyAverage: number;
     monthlyTotal: number;
   }>({
-    yesterday: 0,
+    yesterday: null,
     weeklyAverage: 0,
     monthlyTotal: 0,
   });
@@ -37,10 +36,21 @@ export default function DashboardPage() {
     if (!database) return;
 
     const flowRateRef = ref(database, 'FlowSensor/FlowRate');
+
+    // --- Date Calculations ---
     const today = new Date();
     const todayKey = today.toISOString().split('T')[0];
-    const totalLitersRef = ref(database, `FlowLogs/${todayKey}/TotalVolume`);
+    
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yesterdayKey = yesterday.toISOString().split('T')[0];
 
+    // --- Refs to specific TotalVolume nodes ---
+    const todayLitersRef = ref(database, `FlowLogs/${todayKey}/TotalVolume`);
+    const yesterdayLitersRef = ref(database, `FlowLogs/${yesterdayKey}/TotalVolume`);
+    
+
+    // --- Firebase Listeners and Fetches ---
     const unsubscribeFlowRate = onValue(flowRateRef, (snapshot) => {
         const newFlowRate = snapshot.val();
         if (newFlowRate !== null && typeof newFlowRate === 'number') {
@@ -48,24 +58,17 @@ export default function DashboardPage() {
         }
     });
     
-    const unsubscribeTotalLiters = onValue(totalLitersRef, (snapshot) => {
+    const unsubscribeTotalLiters = onValue(todayLitersRef, (snapshot) => {
         const newTotalLiters = snapshot.val();
-        if (newTotalLiters !== null && typeof newTotalLiters === 'number') {
-            setTotalLiters(newTotalLiters);
-        }
+        setTotalLiters(newTotalLiters); // Can be null if node doesn't exist
     });
 
-    const fetchStats = async () => {
-      // Fetch yesterday's usage directly as requested
-      const yesterday = new Date();
-      yesterday.setDate(yesterday.getDate() - 1);
-      const formattedYesterday = yesterday.toISOString().split('T')[0];
-      const yesterdayRef = ref(database, `FlowLogs/${formattedYesterday}/TotalVolume`);
-      
-      const yesterdaySnapshot = await get(yesterdayRef);
+    const fetchHistoricalStats = async () => {
+      // Fetch yesterday's usage directly
+      const yesterdaySnapshot = await get(yesterdayLitersRef);
       const yesterdayUsage = yesterdaySnapshot.exists() ? yesterdaySnapshot.val() : null;
 
-      // Fetch weekly and monthly stats from server action
+      // Fetch weekly and monthly stats from server action (can be updated later if needed)
       const otherStats = await getWaterUsageStatsAction();
 
       setUsageStats({
@@ -75,10 +78,10 @@ export default function DashboardPage() {
       });
     };
 
-    fetchStats();
+    fetchHistoricalStats();
 
     // Re-fetch historical stats periodically
-    const intervalId = setInterval(fetchStats, 3600000); 
+    const intervalId = setInterval(fetchHistoricalStats, 3600000); 
 
     return () => {
       unsubscribeFlowRate();
@@ -109,18 +112,22 @@ export default function DashboardPage() {
               <CardDescription className="text-blue-100">
                 Today's Total Consumption
               </CardDescription>
-              <p className="text-5xl font-bold tracking-tight">
-                {totalLiters.toFixed(1)}{' '}
-                <span className="text-3xl font-medium text-blue-100">
-                  Liters
-                </span>
-              </p>
+              {totalLiters !== null ? (
+                <p className="text-5xl font-bold tracking-tight">
+                  {totalLiters.toFixed(1)}{' '}
+                  <span className="text-3xl font-medium text-blue-100">
+                    Liters
+                  </span>
+                </p>
+              ) : (
+                <p className="text-2xl font-bold tracking-tight text-blue-100">No data available</p>
+              )}
             </div>
           </div>
           <div className="relative flex flex-col items-center justify-center p-8 h-full">
              <div className="absolute inset-0 bg-white/10 backdrop-blur-sm md:rounded-l-full"></div>
              <div className="relative">
-                <WaterDropletGauge current={totalLiters} limit={dailyLimit} />
+                <WaterDropletGauge current={totalLiters || 0} limit={dailyLimit} />
                 <p className="text-center mt-2 text-sm text-blue-100">of {dailyLimit}L Daily Limit</p>
              </div>
           </div>
@@ -133,10 +140,10 @@ export default function DashboardPage() {
 
       <div className="grid gap-6 lg:grid-cols-5">
         <div className="lg:col-span-3">
-            <UsageLimitCard current={totalLiters} limit={dailyLimit} />
+            <UsageLimitCard current={totalLiters || 0} limit={dailyLimit} />
         </div>
         <div className="lg:col-span-2">
-           <RecentAlertsCard consumption={totalLiters} limit={dailyLimit} isLeak={isLeakDetected} />
+           <RecentAlertsCard consumption={totalLiters || 0} limit={dailyLimit} isLeak={isLeakDetected} />
         </div>
       </div>
     </div>
