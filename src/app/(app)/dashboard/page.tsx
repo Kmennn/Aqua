@@ -35,20 +35,20 @@ export default function DashboardPage() {
   useEffect(() => {
     if (!database) return;
 
-    const flowRateRef = ref(database, 'FlowSensor/FlowRate');
+    // --- Date Calculations with Timezone Offset ---
+    const now = new Date();
+    // Adjust for local timezone to get the correct date string
+    const offsetDate = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
+    const todayKey = offsetDate.toISOString().split('T')[0];
 
-    // --- Date Calculations ---
-    const today = new Date();
-    const todayKey = today.toISOString().split('T')[0];
+    const yesterdayDate = new Date(offsetDate);
+    yesterdayDate.setDate(yesterdayDate.getDate() - 1);
+    const yesterdayKey = yesterdayDate.toISOString().split('T')[0];
     
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    const yesterdayKey = yesterday.toISOString().split('T')[0];
-
-    // --- Refs to specific TotalVolume nodes ---
+    // --- Refs to specific database nodes ---
+    const flowRateRef = ref(database, 'FlowSensor/FlowRate');
     const todayLitersRef = ref(database, `FlowLogs/${todayKey}/TotalVolume`);
     const yesterdayLitersRef = ref(database, `FlowLogs/${yesterdayKey}/TotalVolume`);
-    
 
     // --- Firebase Listeners and Fetches ---
     const unsubscribeFlowRate = onValue(flowRateRef, (snapshot) => {
@@ -68,7 +68,7 @@ export default function DashboardPage() {
       const yesterdaySnapshot = await get(yesterdayLitersRef);
       const yesterdayUsage = yesterdaySnapshot.exists() ? yesterdaySnapshot.val() : null;
 
-      // Fetch weekly and monthly stats from server action (can be updated later if needed)
+      // Fetch weekly and monthly stats from server action
       const otherStats = await getWaterUsageStatsAction();
 
       setUsageStats({
