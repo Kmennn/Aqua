@@ -6,6 +6,10 @@ import {
   type PersonalizedWaterConservationTipsOutput,
 } from '@/ai/flows/personalized-water-conservation-tips';
 import {
+  getUsageInsights,
+  type UsageInsightsOutput,
+} from '@/ai/flows/usage-insights';
+import {
   getHistoricalWaterData,
   getWaterUsageStats,
   getUsageAnalysis,
@@ -50,6 +54,25 @@ export async function getAITipsAction(consumption: number, isLeak: boolean): Pro
     // In case of any API error, return mock data
     return mockTips;
   }
+}
+
+export async function getUsageInsightsAction(stats: WaterUsageStats): Promise<UsageInsightsOutput> {
+    const settings = waterDataService.getUserSettings();
+    try {
+        const insights = await getUsageInsights({
+            todayUsage: stats.today,
+            weeklyAverage: stats.weeklyAverage,
+            monthlyTotal: stats.monthlyTotal,
+            dailyLimit: settings.dailyLimit,
+            monthlyLimit: settings.monthlyLimit,
+        });
+        return insights;
+    } catch (error) {
+        console.error("Error fetching usage insights:", error);
+        return [
+            { id: 'daily', title: 'Error', message: 'Could not load AI insights at this time.' }
+        ];
+    }
 }
 
 export async function getHistoricalDataAction(period: Period): Promise<HistoricalData[]> {

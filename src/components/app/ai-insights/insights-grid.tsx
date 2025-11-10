@@ -5,38 +5,36 @@ import {
   CardDescription,
   CardHeader,
   CardTitle,
-  CardFooter
+  CardContent,
 } from '@/components/ui/card';
-import { type PersonalizedWaterConservationTipsOutput } from '@/ai/flows/personalized-water-conservation-tips';
-import { TrendingUp } from 'lucide-react';
+import { type UsageInsightsOutput } from '@/ai/flows/usage-insights';
 
 interface InsightsGridProps {
-  tips: PersonalizedWaterConservationTipsOutput;
+  insights: UsageInsightsOutput;
 }
 
-export function InsightsGrid({ tips }: InsightsGridProps) {
-  if (!tips || tips.length === 0) {
-    return <p className="text-muted-foreground">No tips available at the moment.</p>;
+export function InsightsGrid({ insights }: InsightsGridProps) {
+  if (!insights || insights.length === 0) {
+    return (
+      <p className="text-muted-foreground">
+        No insights available at the moment.
+      </p>
+    );
   }
 
   return (
     <div className="grid gap-6 md:grid-cols-1 lg:grid-cols-3">
-      {tips.map((tip, index) => (
+      {insights.map((insight) => (
         <Card
-          key={index}
+          key={insight.id}
           className="flex flex-col transition-all duration-300 hover:shadow-lg hover:-translate-y-1"
         >
           <CardHeader>
-            <CardTitle>{tip.title}</CardTitle>
-            <CardDescription>{tip.description}</CardDescription>
+            <CardTitle>{insight.title}</CardTitle>
           </CardHeader>
-          <CardFooter className="mt-auto bg-muted/50 p-4 rounded-b-lg">
-            <div className="flex items-center gap-2 text-sm">
-                <TrendingUp className="h-4 w-4 text-emerald-500" />
-                <span className="font-medium">Estimated Savings:</span>
-                <span className="text-muted-foreground">{tip.estimatedSavings}</span>
-            </div>
-          </CardFooter>
+          <CardContent>
+            <CardDescription>{insight.message}</CardDescription>
+          </CardContent>
         </Card>
       ))}
     </div>
