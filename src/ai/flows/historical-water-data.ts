@@ -112,17 +112,15 @@ export const getWaterUsageStats = ai.defineFlow(
         const dayBeforeYesterdayKey = format(dayBeforeYesterdayDate, 'yyyy-MM-dd');
         
         const yesterdayLastVolume = getLastVolumeForDay(allLogs[yesterdayKey]);
-        const dayBeforeYesterdayLastVolume = getLastVolumeForDay(allLogs[dayBeforeYesterdayKey]);
         
         console.log(`✅ Found yesterday’s data: ${yesterdayLastVolume}`);
-        console.log(`✅ Found day before yesterday's data: ${dayBeforeYesterdayLastVolume}`);
         
         let yesterdayUsage = null;
-        if (yesterdayLastVolume !== null && dayBeforeYesterdayLastVolume !== null) {
-            yesterdayUsage = yesterdayLastVolume - dayBeforeYesterdayLastVolume;
-            console.log(`✅ Yesterday’s Usage: ${yesterdayUsage.toFixed(1)} L`);
+        if (yesterdayLastVolume !== null) {
+            yesterdayUsage = yesterdayLastVolume; // ✅ show total volume for that day
+            console.log(`✅ Yesterday’s Usage (TotalVolume): ${yesterdayUsage.toFixed(1)} L`);
         } else {
-            console.log("⚠️ No data for yesterday or day before to calculate net usage.");
+            console.log("⚠️ No data available for yesterday.");
         }
 
 
