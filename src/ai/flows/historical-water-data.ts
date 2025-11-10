@@ -11,7 +11,7 @@
 import { ai } from '@/ai/genkit';
 import { z } from 'zod';
 import { initializeApp } from 'firebase/app';
-import { getDatabase, ref, get } from 'firebase/database';
+import { getDatabase, ref, get, child } from 'firebase/database';
 import { firebaseConfig } from '@/firebase/config';
 import { format, subDays, eachDayOfInterval, getYear, startOfDay, endOfDay, isWithinInterval, parseISO, startOfWeek, endOfWeek, getMonth } from 'date-fns';
 
@@ -267,19 +267,12 @@ function getDailyData(allLogs: Record<string, any>, now: Date): HistoricalData[]
 }
 
 async function getWeeklyData(allLogs: Record<string, any>, now: Date): Promise<HistoricalData[]> {
-    const startOfThisWeek = startOfWeek(now, { weekStartsOn: 0 }); // 0 = Sunday
-    const endOfThisWeek = endOfWeek(now, { weekStartsOn: 0 });
-    
-    const weekDays = eachDayOfInterval({ start: startOfThisWeek, end: endOfThisWeek });
-    
+    const days = eachDayOfInterval({ start: subDays(now, 6), end: now });
+
     const weeklyData = await Promise.all(
-        weekDays.map(async day => {
-            if (day > now) {
-                return { name: format(day, 'EEE'), usage: 0 };
-            }
-            
+        days.map(async day => {
             const dateString = format(day, 'yyyy-MM-dd');
-            const dayLog = (await get(child(ref(db), `FlowLogs/${dateString}`))).val();
+            const dayLog = allLogs[dateString];
             const usage = getLastVolumeForDay(dayLog) || 0;
             
             return {
