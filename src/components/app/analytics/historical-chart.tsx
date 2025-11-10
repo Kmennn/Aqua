@@ -2,8 +2,8 @@
 'use client';
 
 import {
-  Bar,
-  BarChart,
+  Area,
+  AreaChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -25,7 +25,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 const chartConfig = {
   usage: {
     label: 'Water Usage (Liters)',
-    color: 'hsl(var(--primary))',
+    color: 'hsl(var(--chart-1))',
   },
 } satisfies ChartConfig;
 
@@ -57,16 +57,21 @@ export function HistoricalChart({ period, data: chartData, loading }: Historical
   
   const chartWidth = period === 'Day' ? Math.max(100, chartData.length * 50) : 100;
 
-
   return (
       <div className="h-[500px] w-full overflow-x-auto">
         <ChartContainer config={chartConfig} className="w-full h-full min-w-[600px]">
           <ResponsiveContainer width={`${chartWidth}%`} height="100%">
-            <BarChart 
+            <AreaChart 
                 data={chartData} 
-                margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
+                margin={{ top: 20, right: 30, left: 20, bottom: 40 }}
                 accessibilityLayer
             >
+              <defs>
+                <linearGradient id="colorUsage" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="hsl(var(--chart-1))" stopOpacity={0.8}/>
+                  <stop offset="95%" stopColor="hsl(var(--chart-1))" stopOpacity={0.1}/>
+                </linearGradient>
+              </defs>
               <CartesianGrid strokeDasharray="3 3" vertical={false} />
               <XAxis
                 dataKey="name"
@@ -76,6 +81,9 @@ export function HistoricalChart({ period, data: chartData, loading }: Historical
                 stroke="hsl(var(--muted-foreground))"
                 fontSize={12}
                 interval={period === 'Day' ? 'preserveStartEnd' : 0}
+                angle={period === 'Day' ? -45 : 0}
+                textAnchor={period === 'Day' ? 'end' : 'middle'}
+                height={period === 'Day' ? 60 : 30}
               />
               <YAxis
                 stroke="hsl(var(--muted-foreground))"
@@ -87,12 +95,12 @@ export function HistoricalChart({ period, data: chartData, loading }: Historical
                 domain={yAxisDomain}
               />
               <Tooltip
-                cursor={{ fill: 'hsla(var(--primary), 0.1)' }}
+                cursor={{ stroke: 'hsl(var(--chart-1))', strokeWidth: 1, strokeDasharray: '3 3' }}
                 content={<ChartTooltipContent indicator='dot' />}
               />
               <Legend content={<ChartLegendContent verticalAlign='top' align='center' />} />
-              <Bar dataKey="usage" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} maxBarSize={60} />
-            </BarChart>
+              <Area type="monotone" dataKey="usage" stroke="hsl(var(--chart-1))" strokeWidth={2} fillOpacity={1} fill="url(#colorUsage)" />
+            </AreaChart>
           </ResponsiveContainer>
         </ChartContainer>
       </div>
