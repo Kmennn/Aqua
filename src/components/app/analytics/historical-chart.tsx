@@ -38,12 +38,12 @@ interface HistoricalChartProps {
 export function HistoricalChart({ period, data: chartData, loading }: HistoricalChartProps) {
   
   if (loading) {
-    return <Skeleton className="h-[400px] w-full" />
+    return <Skeleton className="h-[500px] w-full" />
   }
 
   if (chartData.length === 0) {
     return (
-      <div className="h-[400px] w-full flex flex-col items-center justify-center gap-4 bg-muted/50 rounded-lg">
+      <div className="h-[500px] w-full flex flex-col items-center justify-center gap-4 bg-muted/50 rounded-lg">
           <Info className='h-10 w-10 text-muted-foreground' />
           <p className='text-muted-foreground text-center max-w-sm'>
             No historical data available for the selected period. Ensure your sensor is logging data to the 'FlowLogs' path in your database.
@@ -54,12 +54,14 @@ export function HistoricalChart({ period, data: chartData, loading }: Historical
   
   const maxUsage = Math.max(...chartData.map(d => d.usage));
   const yAxisDomain = [0, Math.ceil(maxUsage / 10) * 10 || 10];
+  
+  const chartWidth = period === 'Day' ? Math.max(100, chartData.length * 50) : 100;
 
 
   return (
-      <div className="h-[400px] w-full">
-        <ChartContainer config={chartConfig} className="w-full h-full">
-          <ResponsiveContainer width="100%" height="100%">
+      <div className="h-[500px] w-full overflow-x-auto">
+        <ChartContainer config={chartConfig} className="w-full h-full min-w-[600px]">
+          <ResponsiveContainer width={`${chartWidth}%`} height="100%">
             <BarChart 
                 data={chartData} 
                 margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
@@ -73,6 +75,7 @@ export function HistoricalChart({ period, data: chartData, loading }: Historical
                 axisLine={false}
                 stroke="hsl(var(--muted-foreground))"
                 fontSize={12}
+                interval={period === 'Day' ? 'preserveStartEnd' : 0}
               />
               <YAxis
                 stroke="hsl(var(--muted-foreground))"
