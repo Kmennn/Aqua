@@ -11,7 +11,7 @@ import StatsCards from '@/components/app/dashboard/stats-cards';
 import UsageLimitCard from '@/components/app/dashboard/usage-limit-card';
 import RecentAlertsCard from '@/components/app/dashboard/recent-alerts-card';
 import { useState, useEffect } from 'react';
-import { ref, onValue, get } from 'firebase/database';
+import { ref, onValue, get, child } from 'firebase/database';
 import { useDatabase } from '@/firebase/provider';
 import { waterDataService } from '@/lib/data';
 import { getWaterUsageStatsAction } from '@/lib/actions';
@@ -36,18 +36,29 @@ export default function DashboardPage() {
   useEffect(() => {
     if (!database) return;
 
+    // --- Diagnostic: List all date keys under /FlowLogs/ ---
+    const dbRef = ref(database);
+    get(child(dbRef, "FlowLogs")).then(snapshot => {
+      if (snapshot.exists()) {
+        console.log("Existing date keys in /FlowLogs/:", Object.keys(snapshot.val()));
+      } else {
+        console.log("No FlowLogs node found to list keys.");
+      }
+    }).catch(error => console.error("Error listing FlowLogs keys:", error));
+
+
     // --- Date Calculations with specified Timezone ---
     const now = new Date();
-    const today = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
-    const todayKey = today.toISOString().split('T')[0];
+    const todayDate = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+    const todayKey = todayDate.toISOString().split('T')[0];
 
-    const yesterdayDate = new Date(today);
+    const yesterdayDate = new Date(todayDate);
     yesterdayDate.setDate(yesterdayDate.getDate() - 1);
     const yesterdayKey = yesterdayDate.toISOString().split('T')[0];
     
-    // Debugging logs to verify paths
-    console.log("Today path:", `/FlowLogs/${todayKey}/TotalVolume`);
-    console.log("Yesterday path:", `/FlowLogs/${yesterdayKey}/TotalVolume`);
+    // --- Debugging logs to verify paths ---
+    console.log("Today Path →", `/FlowLogs/${todayKey}/TotalVolume`);
+    console.log("Yesterday Path →", `/FlowLogs/${yesterdayKey}/TotalVolume`);
 
     // --- Refs to specific database nodes ---
     const flowRateRef = ref(database, 'FlowSensor/FlowRate');
@@ -63,14 +74,21 @@ export default function DashboardPage() {
     });
     
     const unsubscribeTotalLiters = onValue(todayLitersRef, (snapshot) => {
-        const newTotalLiters = snapshot.val();
-        setTotalLiters(newTotalLiters); // Can be null if node doesn't exist
+        if (snapshot.exists()) {
+            setTotalLiters(snapshot.val());
+        } else {
+            console.warn("⚠️ No data for today. Check key format or timezone.", `Path: /FlowLogs/${todayKey}/TotalVolume`);
+            setTotalLiters(null);
+        }
     });
 
-    const fetchHistoricalStats = async () => {
+    const fetchYesterdayAndStats = async () => {
       // Fetch yesterday's usage directly
       const yesterdaySnapshot = await get(yesterdayLitersRef);
       const yesterdayUsage = yesterdaySnapshot.exists() ? yesterdaySnapshot.val() : null;
+      if (!yesterdaySnapshot.exists()) {
+         console.warn("⚠️ No data for yesterday. Check key format or timezone.", `Path: /FlowLogs/${yesterdayKey}/TotalVolume`);
+      }
 
       // Fetch weekly and monthly stats from server action
       const otherStats = await getWaterUsageStatsAction();
@@ -82,10 +100,10 @@ export default function DashboardPage() {
       });
     };
 
-    fetchHistoricalStats();
+    fetchYesterdayAndStats();
 
     // Re-fetch historical stats periodically
-    const intervalId = setInterval(fetchHistoricalStats, 3600000); 
+    const intervalId = setInterval(fetchYesterdayAndStats, 3600000); 
 
     return () => {
       unsubscribeFlowRate();
