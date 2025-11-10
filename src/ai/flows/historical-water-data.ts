@@ -106,11 +106,7 @@ export const getWaterUsageStats = ai.defineFlow(
         
         // Yesterday's Usage
         const yesterdayDate = subDays(now, 1);
-        const dayBeforeYesterdayDate = subDays(now, 2);
-
         const yesterdayKey = format(yesterdayDate, 'yyyy-MM-dd');
-        const dayBeforeYesterdayKey = format(dayBeforeYesterdayDate, 'yyyy-MM-dd');
-        
         const yesterdayLastVolume = getLastVolumeForDay(allLogs[yesterdayKey]);
         
         console.log(`✅ Found yesterday’s data: ${yesterdayLastVolume}`);
