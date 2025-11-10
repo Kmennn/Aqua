@@ -102,7 +102,6 @@ export const getWaterUsageStats = ai.defineFlow(
         // Today's Usage
         const todayKey = format(now, 'yyyy-MM-dd');
         const todayLastVolume = getLastVolumeForDay(allLogs[todayKey]);
-        console.log(`✅ Today’s TotalVolume: ${todayLastVolume}`);
         
         // Yesterday's Usage
         const yesterdayDate = subDays(now, 1);
@@ -123,53 +122,41 @@ export const getWaterUsageStats = ai.defineFlow(
         // Weekly Average
         let weeklyTotal = 0;
         let daysWithData = 0;
+        console.log("--- Calculating Weekly Average ---");
         for (let i = 0; i < 7; i++) {
             const day = subDays(now, i);
             const dayKey = format(day, 'yyyy-MM-dd');
-            const prevDayKey = format(subDays(day, 1), 'yyyy-MM-dd');
-            
             const dayLastVol = getLastVolumeForDay(allLogs[dayKey]);
-            const prevDayLastVol = getLastVolumeForDay(allLogs[prevDayKey]);
 
-            if (dayLastVol !== null && prevDayLastVol !== null) {
-                const dailyUsage = dayLastVol - prevDayLastVol;
-                if (dailyUsage >= 0) {
-                   weeklyTotal += dailyUsage;
-                   daysWithData++;
-                }
+            if (dayLastVol !== null) {
+               console.log(`- Found data for ${dayKey}: ${dayLastVol} L`);
+               weeklyTotal += dayLastVol;
+               daysWithData++;
             }
         }
         const weeklyAverage = daysWithData > 0 ? weeklyTotal / daysWithData : null;
+        console.log(`Weekly Average Calculation: Total ${weeklyTotal} / Days ${daysWithData}`);
+
         
         // Monthly Total
         let monthlyTotal = 0;
         const currentMonth = now.getMonth();
         const currentYear = now.getFullYear();
         
+        console.log("--- Calculating Monthly Total ---");
         const dateKeys = Object.keys(allLogs).sort();
-        let previousDayVolume: number | null = null;
-        // Find the last volume of the day before the current month started
-        const firstDayOfMonth = new Date(currentYear, currentMonth, 1);
-        const dayBeforeMonthStartKey = format(subDays(firstDayOfMonth, 1), 'yyyy-MM-dd');
-        previousDayVolume = getLastVolumeForDay(allLogs[dayBeforeMonthStartKey]);
-
         for (const dayKey of dateKeys) {
             const date = parseISO(dayKey);
             if (date.getFullYear() === currentYear && date.getMonth() === currentMonth) {
                 const dayLastVol = getLastVolumeForDay(allLogs[dayKey]);
 
-                 if (dayLastVol !== null && previousDayVolume !== null) {
-                    const dailyUsage = dayLastVol - previousDayVolume;
-                    if(dailyUsage >= 0) {
-                        monthlyTotal += dailyUsage;
-                    }
-                }
-                // Update previous day volume for the next iteration
-                if (dayLastVol !== null) {
-                   previousDayVolume = dayLastVol;
+                 if (dayLastVol !== null) {
+                    console.log(`- Adding data for ${dayKey}: ${dayLastVol} L`);
+                    monthlyTotal += dayLastVol;
                 }
             }
         }
+        console.log(`Monthly Total Calculation: ${monthlyTotal}`);
         
         return {
             today: todayLastVolume !== null ? parseFloat(todayLastVolume.toFixed(1)) : null,
